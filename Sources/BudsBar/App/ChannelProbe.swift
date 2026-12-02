@@ -55,6 +55,7 @@ final class ChannelProbe: NSObject, IOBluetoothRFCOMMChannelDelegate {
             (0x0106, [], "battery"), (0x0105, [], "firmware"),
             (0x010C, [0x01, 0x01], "anc mode"), (0x0108, [0x02, 0x03, 0x01], "touch"),
             (0x010D, [3, 0x06, 0x11, 0x18], "misc"), (0x0109, [], "wear status"),
+            (0x0112, [], "multipoint devices"),
         ]
         for (n, (cmd, payload, label)) in reqs.enumerated() {
             Thread.sleep(forTimeInterval: 0.25)

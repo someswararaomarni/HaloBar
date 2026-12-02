@@ -21,10 +21,7 @@ struct Module<Content: View>: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.quaternary.opacity(0.55))
-        )
+        .background(CardBackground())
     }
 }
 
@@ -40,6 +37,7 @@ struct PressableStyle: ButtonStyle {
 
 /// Circular option like the macOS AirPods noise-control picker in Control Center.
 struct CircleOption: View {
+    @Environment(\.budsTheme) private var theme
     let title: String
     let symbol: String
     let selected: Bool
@@ -51,11 +49,11 @@ struct CircleOption: View {
             VStack(spacing: 5) {
                 ZStack {
                     Circle()
-                        .fill(selected ? AnyShapeStyle(Color.accentColor)
-                                       : AnyShapeStyle(Color.primary.opacity(hover.on ? 0.16 : 0.1)))
+                        .fill(selected ? AnyShapeStyle(theme.accent)
+                                       : AnyShapeStyle(theme.control.opacity(hover.on ? 1.6 : 1)))
                     Image(systemName: symbol)
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(selected ? Color.white : Color.primary)
+                        .foregroundStyle(selected ? theme.onAccent : Color.primary)
                         .symbolEffect(.bounce, value: selected)
                 }
                 .frame(width: 34, height: 34)
@@ -77,6 +75,7 @@ struct CircleOption: View {
 
 /// NSMenu-style row: checkmark column, title, optional trailing text, accent highlight on hover.
 struct MenuRow: View {
+    @Environment(\.budsTheme) private var theme
     let title: String
     var symbol: String? = nil
     var checked = false
@@ -97,15 +96,15 @@ struct MenuRow: View {
                 Text(title).font(.system(size: 13))
                 Spacer()
                 if let trailing {
-                    Text(trailing).font(.system(size: 12)).foregroundStyle(hover.on ? Color.white.opacity(0.8) : Color.secondary)
+                    Text(trailing).font(.system(size: 12)).foregroundStyle(hover.on ? theme.onAccent.opacity(0.8) : Color.secondary)
                 }
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
-            .foregroundStyle(hover.on ? Color.white : Color.primary)
+            .foregroundStyle(hover.on ? theme.onAccent : Color.primary)
             .background(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(hover.on ? Color.accentColor : Color.clear)
+                    .fill(hover.on ? theme.accent : Color.clear)
             )
             .contentShape(Rectangle())
         }
@@ -200,6 +199,7 @@ struct BatteryLabel: View {
 
 /// Colour swatches for picking the earbuds' finish.
 struct FinishPicker: View {
+    @Environment(\.budsTheme) private var theme
     let selection: Finish
     let onSelect: (Finish) -> Void
 
@@ -212,7 +212,7 @@ struct FinishPicker: View {
                         .frame(width: 18, height: 18)
                         .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
                         .padding(2)
-                        .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: selection == f ? 2 : 0))
+                        .overlay(Circle().strokeBorder(theme.accent, lineWidth: selection == f ? 2 : 0))
                 }
                 .buttonStyle(PressableStyle())
                 .help(f.title)
@@ -223,6 +223,7 @@ struct FinishPicker: View {
 
 /// Compact selectable option for grids (EQ presets). Accent fill when selected, hover tint otherwise.
 struct OptionChip: View {
+    @Environment(\.budsTheme) private var theme
     let title: String
     let selected: Bool
     let action: () -> Void
@@ -236,11 +237,11 @@ struct OptionChip: View {
                 .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
-                .foregroundStyle(selected ? Color.white : Color.primary)
+                .foregroundStyle(selected ? theme.onAccent : Color.primary)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(selected ? AnyShapeStyle(Color.accentColor)
-                                       : AnyShapeStyle(Color.primary.opacity(hover.on ? 0.12 : 0.07)))
+                        .fill(selected ? AnyShapeStyle(theme.accent)
+                                       : AnyShapeStyle(theme.control.opacity(hover.on ? 1.5 : 0.85)))
                 )
                 .contentShape(Rectangle())
         }

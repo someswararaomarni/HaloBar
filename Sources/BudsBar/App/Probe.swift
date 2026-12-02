@@ -5,6 +5,11 @@ import IOBluetooth
 enum Probe {
     static func runIfRequested() {
         let args = CommandLine.arguments
+        if let j = args.firstIndex(of: "--audio-probe"), args.count > j + 1 {
+            let apps = AudioActivity.playingApps()
+            try? "supported=\(AudioActivity.supported) playing=\(apps)".write(toFile: args[j + 1], atomically: true, encoding: .utf8)
+            exit(0)
+        }
         guard let i = args.firstIndex(of: "--probe"), args.count > i + 1 else { return }
         let out = args[i + 1]
         var lines: [String] = []

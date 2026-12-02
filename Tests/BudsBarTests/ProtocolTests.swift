@@ -98,3 +98,20 @@ import Testing
         #expect(s.gestureActions[GestureKey(side: .left, gesture: .hold)] == 0x08)
     }
 }
+
+@Suite struct RealmeLinkedDevicesTests {
+    @Test func parsesMultipointListFromRealAir8() {
+        // Payload of the 0x8112 reply captured from a Realme Buds Air8 connected to a phone and a Mac.
+        let p = RealmeAir8CaptureTests.hex("""
+        00 03 11 24 55 1C EF 48 13 02 00 10 53 6F 6D 27 73 20 53 32 34 20 55 6C 74 72 61 00 \
+        F0 F2 A9 C4 CA 68 23 02 01 20 53 6F 6D 65 73 77 61 72 61 52 61 6F 20 E0 A4 95 E0 A4 BE 20 4D 61 63 42 6F 6F 6B 20 41 69 72 00 \
+        8C 03 E4 12 74 48 16 00 00 13 4F 6E 65 50 6C 75 73 20 4E 6F 72 64 20 32 54 20 35 47 00
+        """)
+        let list = OppoDriver.parseLinkedDevices(p)
+        #expect(list.count == 3)
+        #expect(list[0].name == "Som's S24 Ultra" && list[0].connected && !list[0].active)
+        #expect(list[1].name == "SomeswaraRao का MacBook Air" && list[1].connected && list[1].active)
+        #expect(list[1].address == "68:CA:C4:A9:F2:F0")
+        #expect(list[2].name == "OnePlus Nord 2T 5G" && !list[2].connected)
+    }
+}

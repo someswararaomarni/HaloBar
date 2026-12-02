@@ -73,26 +73,13 @@ final class StatusBarController: NSObject {
         self.manager = manager
         super.init()
 
-        let effect = PanelBackground()
-        effect.material = .popover
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = 12
-        effect.layer?.cornerCurve = .continuous
-        effect.layer?.masksToBounds = true
-        effect.layer?.borderWidth = 0.5
-        effect.updateBorder()
-
         hosting = SizingHostingView(rootView: AnyView(PopoverView(manager: manager)))
         hosting.sizingOptions = [.intrinsicContentSize]
         hosting.translatesAutoresizingMaskIntoConstraints = true
         hosting.autoresizingMask = [.width, .height]
         hosting.onSizeChange = { [weak self] in self?.fitToContent() }
         PanelSizing.onHeight = { [weak self] _ in self?.fitToContent() }
-        effect.addSubview(hosting)
-        panel.contentView = effect
-        hosting.frame = effect.bounds
+        applyStyle()
 
         if let button = statusItem.button {
             button.target = self
@@ -152,7 +139,65 @@ final class StatusBarController: NSObject {
         }
     }
 
-    @objc private func defaultsChanged() { updateLabel() }
+    @objc private func defaultsChanged() {
+        updateLabel()
+        applyStyle()
+    }
+
+    private var appliedGlass: GlassStyle?
+
+    /// Builds the panel background for the chosen glass style and applies the Light/Dark override.
+    private func applyStyle() {
+        let d = UserDefaults.standard
+        let appearance = AppearanceChoice(rawValue: d.string(forKey: "appearance") ?? "") ?? .system
+        if panel.appearance != appearance.nsAppearance { panel.appearance = appearance.nsAppearance }
+
+        let glass = (GlassStyle(rawValue: d.string(forKey: "glass") ?? "") ?? .frosted).effective
+        guard glass != appliedGlass else { return }
+        appliedGlass = glass
+        hosting.removeFromSuperview()
+
+        let container: NSView
+        switch glass {
+        case .liquid:
+            if #available(macOS 26, *) {
+                let g = NSGlassEffectView()
+                g.cornerRadius = 16
+                g.style = .regular
+                g.contentView = hosting
+                container = g
+            } else {
+                container = makeEffectView(material: .popover)
+            }
+        case .frosted:
+            container = makeEffectView(material: .popover)
+        case .solid:
+            container = makeEffectView(material: .windowBackground)
+        }
+        if !(container is PanelBackground) {
+            // NSGlassEffectView hosts the content itself.
+        } else {
+            container.addSubview(hosting)
+        }
+        container.frame = NSRect(origin: .zero, size: panel.frame.size)
+        panel.contentView = container
+        hosting.frame = container.bounds
+        panel.invalidateShadow()
+    }
+
+    private func makeEffectView(material: NSVisualEffectView.Material) -> PanelBackground {
+        let effect = PanelBackground()
+        effect.material = material
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = 12
+        effect.layer?.cornerCurve = .continuous
+        effect.layer?.masksToBounds = true
+        effect.layer?.borderWidth = 0.5
+        effect.updateBorder()
+        return effect
+    }
 
     // MARK: Panel
 

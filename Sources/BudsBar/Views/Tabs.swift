@@ -57,6 +57,7 @@ struct SoundTab: View {
 
 struct ControlsTab: View {
     let driver: BudsDriver
+    @Environment(\.budsTheme) private var theme
 
     var body: some View {
         let state = driver.state
@@ -105,7 +106,8 @@ struct ControlsTab: View {
                                 .symbolEffect(.variableColor.iterative, isActive: state.findingBuds)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(state.findingBuds ? .red : .accentColor)
+                        .tint(state.findingBuds ? .red : theme.accent)
+                        .foregroundStyle(state.findingBuds ? Color.white : theme.onAccent)
                         .controlSize(.regular)
 
                         if state.findingBuds, caps.muteWhileFinding {
@@ -151,6 +153,11 @@ struct DeviceTab: View {
     @AppStorage("lowBatteryAlerts") private var lowBatteryAlerts = true
     @AppStorage("showLog") private var showLog = false
     @AppStorage private var finishRaw: String
+    @AppStorage("palette") private var palette: PaletteChoice = .brand
+    @AppStorage("glass") private var glass: GlassStyle = .frosted
+    @AppStorage("appearance") private var appearance: AppearanceChoice = .system
+    @AppStorage("autoSwitch") private var autoSwitch = false
+    @AppStorage("autoRelease") private var autoRelease = AutoSwitcher.Release.fiveMinutes.rawValue
     @StateObject private var launchAtLogin = LaunchAtLoginModel()
 
     init(session: BudsSession) {
@@ -163,25 +170,72 @@ struct DeviceTab: View {
         let state = driver.state
         let caps = driver.capabilities
         VStack(spacing: 10) {
-            Module(title: "Appearance") {
-                HStack {
-                    Text("Colour").font(.system(size: 13))
-                    Spacer()
-                    FinishPicker(selection: Finish(rawValue: finishRaw) ?? driver.defaultLook.finish) { finishRaw = $0.rawValue }
+            if caps.linkedDevices, !state.linkedDevices.isEmpty {
+                Module(title: "Connected Devices") {
+                    VStack(spacing: 6) {
+                        ForEach(state.linkedDevices) { LinkedDeviceRow(device: $0) }
+                    }
                 }
             }
 
-            if caps.seamlessConnection || caps.multipoint {
-                Module(title: "Connection") {
-                    VStack(spacing: 10) {
-                        if caps.seamlessConnection {
-                            SwitchRow(title: "Seamless Switching", caption: "Auto-switch between your Samsung devices",
-                                      isOn: state.seamlessConnection) { driver.setToggle(.seamlessConnection, $0) }
+            Module(title: "Connection") {
+                VStack(alignment: .leading, spacing: 10) {
+                    SwitchRow(title: "Auto Switch to Mac",
+                              caption: AudioActivity.supported ? "Connect here when something starts playing on this Mac"
+                                                               : "Needs macOS 14.2 or later",
+                              isOn: autoSwitch && AudioActivity.supported) { autoSwitch = $0 }
+                    if autoSwitch, AudioActivity.supported {
+                        HStack {
+                            Text("Hand back after quiet").font(.system(size: 12))
+                            Spacer()
+                            Picker("", selection: $autoRelease) {
+                                ForEach(AutoSwitcher.Release.allCases) { Text($0.title).tag($0.rawValue) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .controlSize(.small)
+                            .fixedSize()
                         }
-                        if caps.multipoint {
-                            SwitchRow(title: "Dual-Device Connection", caption: "Stay connected to your phone and Mac",
-                                      isOn: state.multipoint) { driver.setToggle(.multipoint, $0) }
+                        if driver.family == .samsung {
+                            Text("Samsung's own Auto Switch only works between Galaxy devices on one Samsung account. This is BudsBar's version for your Mac.")
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
+                    if caps.seamlessConnection {
+                        SwitchRow(title: "Seamless Switching", caption: "Auto-switch between your Samsung devices",
+                                  isOn: state.seamlessConnection) { driver.setToggle(.seamlessConnection, $0) }
+                    }
+                    if caps.multipoint {
+                        SwitchRow(title: "Dual-Device Connection", caption: "Stay connected to your phone and Mac",
+                                  isOn: state.multipoint) { driver.setToggle(.multipoint, $0) }
+                    }
+                }
+            }
+
+            Module(title: "Appearance") {
+                VStack(alignment: .leading, spacing: 10) {
+                    LabeledPicker(title: "Theme") {
+                        Picker("", selection: $palette) {
+                            ForEach(PaletteChoice.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                    LabeledPicker(title: "Material") {
+                        Picker("", selection: $glass) {
+                            ForEach(GlassStyle.allCases) { g in
+                                Text(g.title).tag(g).disabled(g == .liquid && !GlassStyle.liquidAvailable)
+                            }
+                        }
+                    }
+                    LabeledPicker(title: "Mode") {
+                        Picker("", selection: $appearance) {
+                            ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                    HStack {
+                        Text("Buds colour").font(.system(size: 12))
+                        Spacer()
+                        FinishPicker(selection: Finish(rawValue: finishRaw) ?? driver.defaultLook.finish) { finishRaw = $0.rawValue }
                     }
                 }
             }
@@ -218,6 +272,64 @@ struct DeviceTab: View {
                         Text("Diagnostics").font(.system(size: 13))
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Label on the left, segmented picker filling the rest.
+struct LabeledPicker<P: View>: View {
+    let title: String
+    @ViewBuilder var picker: P
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 12)).frame(width: 62, alignment: .leading)
+            picker.labelsHidden().pickerStyle(.segmented).controlSize(.small)
+        }
+    }
+}
+
+/// One remembered phone/computer in the buds' multipoint list.
+struct LinkedDeviceRow: View {
+    let device: LinkedDevice
+    @Environment(\.budsTheme) private var theme
+
+    private var symbol: String {
+        let n = device.name.lowercased()
+        if device.isThisMac || n.contains("mac") || n.contains("book") || n.contains("pc") || n.contains("laptop") {
+            return "laptopcomputer"
+        }
+        if n.contains("tab") || n.contains("ipad") || n.contains("pad") { return "ipad" }
+        if n.contains("tv") { return "tv" }
+        return "iphone"
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ZStack {
+                Circle().fill(device.connected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(theme.control))
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(device.connected ? theme.onAccent : Color.secondary)
+            }
+            .frame(width: 24, height: 24)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(device.name).font(.system(size: 12)).lineLimit(1)
+                    if device.isThisMac {
+                        Text("This Mac")
+                            .font(.system(size: 9, weight: .semibold))
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(Capsule().fill(theme.control))
+                    }
+                }
+                Text(device.active ? "Playing" : device.connected ? "Connected" : "Not connected")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if device.active {
+                Image(systemName: "waveform").font(.system(size: 11)).foregroundStyle(theme.accent)
+                    .symbolEffect(.variableColor.iterative, isActive: true)
             }
         }
     }

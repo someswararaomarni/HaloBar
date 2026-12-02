@@ -28,7 +28,15 @@ enum PreviewWindow {
         s.gameMode = false; s.detectConversations = true; s.detectConversationsDuration = 1
         s.sidetone = false; s.seamlessConnection = true; s.outsideDoubleTap = true
         s.hiResAudio = true; s.multipoint = true; s.touchLocked = false
-        s.firmware = realme ? "1.2.0.8" : nil
+        s.firmware = realme ? "1.1.0.104" : nil
+        if realme {
+            LinkedDevice.thisMacAddress = "68:CA:C4:A9:F2:F0"
+            s.linkedDevices = [
+                LinkedDevice(address: "48:EF:1C:55:24:11", name: "Galaxy S24 Ultra", connected: true, active: false),
+                LinkedDevice(address: "68:CA:C4:A9:F2:F0", name: "MacBook Air", connected: true, active: true),
+                LinkedDevice(address: "48:74:12:E4:03:8C", name: "OnePlus Nord 2T 5G", connected: false, active: false),
+            ]
+        }
         for side in Side.allCases {
             s.gestureActions[GestureKey(side: side, gesture: .hold)] = realme ? 0x08 : 2
             s.gestureActions[GestureKey(side: side, gesture: .doubleTap)] = 0x01

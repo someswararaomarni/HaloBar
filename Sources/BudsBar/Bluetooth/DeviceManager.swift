@@ -32,9 +32,18 @@ final class DeviceManager: NSObject {
     @ObservationIgnored private var disconnectNotes: [String: IOBluetoothUserNotification] = [:]
     @ObservationIgnored private var batteryTimer: Timer?
     @ObservationIgnored private var lowBatteryAlerted = false
+    @ObservationIgnored private var autoSwitcher: AutoSwitcher?
+
+    /// The buds "Auto switch to Mac" acts on: the last ones used here, else the first paired.
+    var autoSwitchTarget: PairedBuds? {
+        let last = UserDefaults.standard.string(forKey: "lastDevice")
+        return devices.first { $0.id == last } ?? devices.first
+    }
 
     override init() {
         super.init()
+        LinkedDevice.thisMacAddress = (IOBluetoothHostController.default()?.addressAsString() ?? "")
+            .replacingOccurrences(of: "-", with: ":")
         refresh()
         connectNote = IOBluetoothDevice.register(forConnectNotifications: self,
                                                  selector: #selector(deviceConnected(_:device:)))
@@ -43,6 +52,7 @@ final class DeviceManager: NSObject {
             watchDisconnect(connected.device)
             startSession(connected.device)
         }
+        if !previewing { autoSwitcher = AutoSwitcher(manager: self) }
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.checkLowBattery()
         }
@@ -74,6 +84,7 @@ final class DeviceManager: NSObject {
         session?.close()
         let s = BudsSession(device: device, driver: driver)
         session = s
+        if let address = device.addressString { UserDefaults.standard.set(address, forKey: "lastDevice") }
         s.open()
     }
 
@@ -101,7 +112,8 @@ final class DeviceManager: NSObject {
         if result != kIOReturnSuccess { connectingID = nil }
     }
 
-    func disconnect(_ buds: PairedBuds) {
+    func disconnect(_ buds: PairedBuds, byUser: Bool = true) {
+        if byUser { autoSwitcher?.userDisconnected() }
         if session?.address == buds.id {
             session?.close()
             session = nil

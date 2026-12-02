@@ -12,6 +12,7 @@ final class OppoDriver: BudsDriver {
         case batteryReq = 0x0106
         case touchConfigReq = 0x0108
         case earbudsStatusReq = 0x0109
+        case multipointDevicesReq = 0x0112
         case ancConfigReq = 0x010C
         case miscConfigReq = 0x010D
         case subscriptionPush = 0x0204
@@ -89,6 +90,7 @@ final class OppoDriver: BudsDriver {
         c.gameMode = true
         c.hiResAudio = true
         c.multipoint = true
+        c.linkedDevices = true
         return c
     }
 
@@ -172,6 +174,7 @@ final class OppoDriver: BudsDriver {
         enqueue(.miscConfigReq, [3, Misc.gameMode.rawValue, Misc.multipoint.rawValue, Misc.hiRes.rawValue])
         enqueue(.ancConfigReq, [0x01, 0x01])
         enqueue(.earbudsStatusReq)
+        enqueue(.multipointDevicesReq)
         enqueue(.touchConfigReq, [0x02, 0x03, 0x01])
         // Ask to be told about battery, wear status, ANC, game mode and multipoint changes.
         enqueue(.subscriptionSet, [0x09, 0x01, 0x02, 0x03, 0x05, 0x06])
@@ -186,6 +189,7 @@ final class OppoDriver: BudsDriver {
         guard queue.isEmpty, inFlight == nil else { return }
         enqueue(.batteryReq)
         enqueue(.ancConfigReq, [0x01, 0x01])
+        enqueue(.multipointDevicesReq)
     }
 
     func stop() {
@@ -233,6 +237,8 @@ final class OppoDriver: BudsDriver {
             }
         case Cmd.earbudsStatusReq.rawValue | 0x8000 where p.first == 0:
             parseWear(p)
+        case Cmd.multipointDevicesReq.rawValue | 0x8000 where p.first == 0:
+            state.linkedDevices = Self.parseLinkedDevices(p)
         case Cmd.firmwareReq.rawValue | 0x8000 where p.count > 1:
             parseFirmware(Array(p.dropFirst()))
         case Cmd.subscriptionPush.rawValue where !p.isEmpty:
@@ -262,6 +268,27 @@ final class OppoDriver: BudsDriver {
             }
             i += 2
         }
+    }
+
+    /// [0x00, count, entries...]; each entry: MAC (6 bytes, reversed), kind, connected (2 = yes),
+    /// active (1 = playing), name length, UTF-8 name (NUL-terminated). Layout read from a Realme Buds Air8.
+    static func parseLinkedDevices(_ p: [UInt8]) -> [LinkedDevice] {
+        guard p.count >= 2 else { return [] }
+        var out: [LinkedDevice] = []
+        var i = 2
+        for _ in 0..<Int(p[1]) {
+            guard i + 10 <= p.count else { break }
+            let mac = p[i..<(i + 6)].reversed().map { String(format: "%02X", $0) }.joined(separator: ":")
+            let connected = p[i + 7] == 0x02
+            let active = p[i + 8] == 0x01
+            let len = Int(p[i + 9])
+            guard i + 10 + len <= p.count else { break }
+            let nameBytes = p[(i + 10)..<(i + 10 + len)].prefix { $0 != 0 }
+            let name = String(decoding: nameBytes, as: UTF8.self)
+            out.append(LinkedDevice(address: mac, name: name.isEmpty ? mac : name, connected: connected, active: active))
+            i += 10 + len
+        }
+        return out
     }
 
     /// [status/type, count, (index, value)...]: index 1 = left, 2 = right; value 0 in case, 1 out of ear, 3 in ear.

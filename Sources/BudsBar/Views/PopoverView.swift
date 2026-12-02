@@ -30,6 +30,13 @@ extension NoiseMode {
 struct PopoverView: View {
     let manager: DeviceManager
     @AppStorage("tab") private var tab: Tab = .sound
+    @AppStorage("palette") private var palette: PaletteChoice = .brand
+    @AppStorage("glass") private var glass: GlassStyle = .frosted
+
+    private var theme: BudsTheme {
+        let family = manager.session?.driver.family ?? manager.devices.first?.family
+        return BudsTheme.make(family: family, palette: palette, glass: glass)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -65,6 +72,8 @@ struct PopoverView: View {
             FooterView()
         }
         .padding(12)
+        .environment(\.budsTheme, theme)
+        .tint(theme.accent)
         .frame(width: 340)
         .fixedSize(horizontal: false, vertical: true)
         .background(GeometryReader { g in Color.clear.preference(key: ContentHeightKey.self, value: g.size.height) })
@@ -86,7 +95,7 @@ struct HeaderView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
-                    Text([session?.device.name, current?.name, session?.driver.modelName].compactMap { $0 }.first { !$0.isEmpty } ?? "BudsBar")
+                    Text([session?.device.name, session?.driver.modelName, current?.name].compactMap { $0 }.first { !$0.isEmpty } ?? "BudsBar")
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                     if manager.devices.count > 1 {
@@ -175,10 +184,7 @@ struct HeroView<Bottom: View>: View {
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.quaternary.opacity(0.55))
-        )
+        .background(CardBackground())
         .animation(.snappy(duration: 0.25), value: faded)
     }
 }
@@ -205,6 +211,7 @@ struct BatteryRow: View {
 
 struct DisconnectedView: View {
     let manager: DeviceManager
+    @Environment(\.budsTheme) private var theme
 
     var body: some View {
         if let primary = manager.devices.first, let driver = DeviceManager.driver(for: primary.device) {
@@ -226,6 +233,7 @@ struct DisconnectedView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
+                        .foregroundStyle(theme.onAccent)
                         .disabled(busy)
                     }
                 }
@@ -350,6 +358,7 @@ struct StatusLine: View {
 
 /// Bluetooth-menu style device row: round icon, name, status.
 struct DeviceRow: View {
+    @Environment(\.budsTheme) private var theme
     let buds: PairedBuds
     let busy: Bool
     let action: () -> Void
@@ -359,10 +368,10 @@ struct DeviceRow: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 ZStack {
-                    Circle().fill(buds.isConnected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(0.1)))
+                    Circle().fill(buds.isConnected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(theme.control))
                     Image(systemName: "earbuds")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(buds.isConnected ? Color.white : Color.primary)
+                        .foregroundStyle(buds.isConnected ? theme.onAccent : Color.primary)
                 }
                 .frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 0) {

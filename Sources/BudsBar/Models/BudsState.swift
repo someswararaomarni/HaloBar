@@ -76,6 +76,19 @@ struct GestureKey: Hashable {
     let gesture: Gesture
 }
 
+/// A phone/computer the buds remember (multipoint list reported by Realme / OnePlus buds).
+struct LinkedDevice: Identifiable, Equatable {
+    let address: String      // "AA:BB:CC:DD:EE:FF"
+    let name: String
+    let connected: Bool
+    let active: Bool         // the one currently playing through the buds
+    var id: String { address }
+    var isThisMac: Bool { address.caseInsensitiveCompare(LinkedDevice.thisMacAddress) == .orderedSame }
+
+    /// This Mac's Bluetooth address, for spotting it in the list.
+    static var thisMacAddress: String = ""
+}
+
 /// What the connected model can do. The UI only shows what is listed here.
 struct Capabilities {
     var noiseModes: [NoiseMode] = []
@@ -94,6 +107,7 @@ struct Capabilities {
     var outsideDoubleTap = false
     var hiResAudio = false
     var multipoint = false
+    var linkedDevices = false
 }
 
 /// Live state of the connected buds. Every field is optional/unknown until the buds report it.
@@ -128,6 +142,7 @@ final class BudsState {
     var mutedRight = false
 
     var firmware: String?
+    var linkedDevices: [LinkedDevice] = []
 
     /// Lowest earbud battery, used for the menu bar label and low-battery alerts.
     var lowestBudBattery: Int? {
