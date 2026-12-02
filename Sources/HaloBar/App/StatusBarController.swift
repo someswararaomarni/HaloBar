@@ -206,6 +206,7 @@ final class StatusBarController: NSObject {
     }
 
     func open() {
+        manager.ensureSession()
         manager.refresh()
         manager.session?.driver.refresh()
         manager.panelVisible = true

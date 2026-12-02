@@ -48,14 +48,28 @@ final class DeviceManager: NSObject {
         connectNote = IOBluetoothDevice.register(forConnectNotifications: self,
                                                  selector: #selector(deviceConnected(_:device:)))
         let previewing = CommandLine.arguments.contains("--preview")
-        if !previewing, let connected = devices.first(where: \.isConnected) {
-            watchDisconnect(connected.device)
-            startSession(connected.device)
+        if !previewing {
+            ensureSession()
+            // Right after launch (or login) the Bluetooth stack may not report connections yet, and
+            // connect notifications don't fire for buds that were already connected, so look again.
+            for delay in [1.5, 4.0, 10.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.ensureSession() }
+            }
+            autoSwitcher = AutoSwitcher(manager: self)
         }
-        if !previewing { autoSwitcher = AutoSwitcher(manager: self) }
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.checkLowBattery()
+            if !previewing { self?.ensureSession() }
         }
+    }
+
+    /// Starts a control session if supported buds are connected but none is running.
+    func ensureSession() {
+        if let session, session.status != .closed { return }
+        refresh()
+        guard let connected = devices.first(where: \.isConnected) else { return }
+        watchDisconnect(connected.device)
+        startSession(connected.device)
     }
 
     static func driver(for device: IOBluetoothDevice) -> BudsDriver? {
