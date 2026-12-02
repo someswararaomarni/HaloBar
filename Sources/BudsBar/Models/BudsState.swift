@@ -6,6 +6,8 @@ enum BudsFamily: String {
     case samsung = "Samsung Galaxy Buds"
     case oppo = "Realme / OnePlus / OPPO"
     case noise = "Noise"
+    case sony = "Sony"
+    case soundcore = "Soundcore"
 }
 
 enum NoiseMode: String, CaseIterable, Identifiable {

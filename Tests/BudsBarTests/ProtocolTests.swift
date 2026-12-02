@@ -183,3 +183,67 @@ import Testing
         #expect(ThemeBrand.of(family: .noise, name: nil) == .noise)
     }
 }
+
+@Suite struct SonyProtocolTests {
+    let hex = RealmeAir8CaptureTests.hex
+    @Test func framesMatchGadgetbridgeExamples() {
+        #expect(SonyDriver.encode(kind: .command1, seq: 0, payload: [0x00, 0x00]) == hex("3E 0C 00 00 00 00 02 00 00 0E 3C"))
+        #expect(SonyDriver.encode(kind: .command1, seq: 0, payload: [0x10, 0x00]) == hex("3E 0C 00 00 00 00 02 10 00 1E 3C"))
+        #expect(SonyDriver.encode(kind: .command1, seq: 0, payload: [0x22, 0x00]) == hex("3E 0C 00 00 00 00 02 22 00 30 3C"))
+        #expect(SonyDriver.encode(kind: .ack, seq: 1, payload: []) == hex("3E 01 01 00 00 00 00 02 3C"))
+    }
+
+    @Test func escapesAndDecodesRoundTrip() {
+        let payload: [UInt8] = [0x67, 0x3C, 0x3D, 0x3E]
+        let frame = SonyDriver.encode(kind: .command1, seq: 1, payload: payload)
+        #expect(!frame.dropFirst().dropLast().contains(0x3C) && !frame.dropFirst().dropLast().contains(0x3E))
+        var buf = [0x00] + frame
+        let msgs = SonyDriver.decode(&buf)
+        #expect(msgs.count == 1 && msgs[0].payload == payload && msgs[0].seq == 1)
+    }
+
+    @Test func parsesBatteryAndAmbientV2() {
+        let d = SonyDriver(model: .wf1000xm5)
+        d.handle([0x01, 0, 0, 0, 0, 0, 0, 0])        // init reply, 8 bytes = V2
+        d.handle([0x23, 0x09, 80, 0x00, 75, 0x01])   // dual battery
+        d.handle([0x23, 0x0A, 40, 0x01])             // case
+        d.handle([0x67, 0x15, 0x01, 0x01, 0x01, 0x00, 0x0C])  // ambient on, level 12
+        let s = d.state
+        #expect(s.batteryLeft == 80 && s.batteryRight == 75 && s.chargingRight && s.batteryCase == 40 && s.chargingCase)
+        #expect(s.noiseMode == .ambient && s.ambientVolume == 12)
+    }
+
+    @Test func detectsModels() {
+        #expect(SonyDriver.Model.detect("WH-1000XM4") == .wh1000xm4)
+        #expect(SonyDriver.Model.detect("LE_WF-1000XM5") == .wf1000xm5)
+        #expect(SonyDriver.Model.detect("LinkBuds S") == .linkBudsS)
+        #expect(SonyDriver.Model.detect("LinkBuds") == .linkBuds)
+        #expect(SonyDriver(model: .wfc500).capabilities.noiseModes.isEmpty)
+        #expect(!SonyDriver(model: .wh1000xm6).capabilities.eqPresets.isEmpty == false)
+    }
+}
+
+@Suite struct SoundcoreProtocolTests {
+    let hex = RealmeAir8CaptureTests.hex
+    @Test func framesMatchOpenSCQ30Examples() {
+        #expect(SoundcoreDriver.encode((0x01, 0x01)) == hex("08 EE 00 00 00 01 01 0A 00 02"))
+        #expect(SoundcoreDriver.encode((0x06, 0x81), [0x02, 0x00, 0x01, 0x00]) == hex("08 EE 00 00 00 06 81 0E 00 02 00 01 00 8E"))
+    }
+
+    @Test func parsesBatteryChargingAndFirmware() {
+        let d = SoundcoreDriver(name: "Soundcore Liberty Air 2 Pro")
+        var buf = hex("09 FF 00 00 01 01 03 0C 00 03 04 20") + hex("09 FF 00 00 01 01 04 0C 00 01 00 1B")
+            + hex("09 FF 00 00 01 01 05 24 00 31 32 2E 33 34 32 33 2E 34 35 30 31 32 33 34 35 36 37 38 39 41 42 43 44 45 46 C9")
+        for (cmd, body) in SoundcoreDriver.decode(&buf) { d.handle(cmd, body) }
+        #expect(d.state.batteryLeft == 60 && d.state.batteryRight == 80)
+        #expect(d.state.chargingLeft && !d.state.chargingRight)
+        #expect(d.state.firmware == "12.34")
+        #expect(d.capabilities.noiseModes == [.off, .anc, .ambient])
+    }
+
+    @Test func detection() {
+        #expect(SoundcoreDriver.matches("Soundcore Life Q30") && SoundcoreDriver.matches("Liberty 4 NC"))
+        #expect(!SoundcoreDriver.matches("realme Buds Air8") && SonyDriver.Model.detect("Soundcore Life Q30") == nil)
+        #expect(SoundcoreDriver(name: "Soundcore Life Note 3S").capabilities.noiseModes.isEmpty)
+    }
+}

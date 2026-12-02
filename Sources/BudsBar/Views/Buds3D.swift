@@ -73,6 +73,12 @@ extension BudsDriver {
     var defaultLook: BudsLook {
         if let s = self as? SamsungDriver { return s.defaultLook }
         if let o = self as? OppoDriver { return o.defaultLook }
+        if let s = self as? SonyDriver {
+            return s.model.isHeadphones || s.model.rawValue.hasPrefix("WF-1000")
+                ? BudsLook(bud: .bean, caseShape: .roundedSquare, finish: .black)
+                : BudsLook(bud: .bean, caseShape: .pebble, finish: .white)
+        }
+        if self is SoundcoreDriver { return BudsLook(bud: .stem, caseShape: .pebble, finish: .black) }
         if self is NoiseDriver { return BudsLook(bud: .stem, caseShape: .pebble, finish: .black) }
         return BudsLook(bud: .stem, caseShape: .pebble, finish: .white)
     }
