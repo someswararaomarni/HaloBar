@@ -1,10 +1,10 @@
 # HaloBar
 
-A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, Soundcore, Nothing / CMF, Huawei / Honor, Xiaomi / Redmi and Google Pixel Buds**, with early support for **Noise**. It gives you the phone-app controls on your Mac.
+A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, Soundcore, Nothing / CMF, Huawei / Honor, Xiaomi / Redmi, JBL and Google Pixel Buds**, with early support for **Noise**. It gives you the phone-app controls on your Mac.
 
 ## Features
-- Live 3D earbuds and case matched to your model and colour; they spin while connected
-- Brand themes, tuned for Light and Dark Mode: Galaxy violet (Samsung), crimson (OnePlus), teal (Realme / OPPO), graphite (Sony), sky blue (Soundcore), dotted black-and-white (Nothing), copper (Huawei), coral (Pixel), magenta (Xiaomi / Redmi), electric blue (Noise). Or use your system accent colour
+- Live 3D earbuds and case matched to your model and colour, or over-ear headphones with one battery for headsets; they spin while connected
+- Brand themes, tuned for Light and Dark Mode: Galaxy violet (Samsung), crimson (OnePlus), teal (Realme / OPPO), graphite (Sony), sky blue (Soundcore), dotted black-and-white (Nothing), copper (Huawei), coral (Pixel), magenta (Xiaomi / Redmi), lime (JBL), electric blue (Noise). Or use your system accent colour
 - Panel material: Frosted, Liquid Glass (macOS 26+) or Solid, with a Light / Dark / System override
 - Battery for left, right and the case, with charging and in-ear status
 - Noise control: Off, Noise Cancelling, Transparency, Adaptive, with ANC strength and ambient level where the model has them
@@ -28,6 +28,7 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 | Nothing / CMF | Ear (1), Ear (2), Ear (a), Ear (stick), CMF Buds 2, Buds Pro 2, Buds 2 Plus | Battery, noise control with strengths, EQ (CMF), low latency, find | From Gadgetbridge; untested |
 | Huawei / Honor | FreeBuds, FreeClip, FreeLace, Honor Earbuds | Battery, noise control with strengths, awareness | From OpenFreebuds; untested |
 | Xiaomi / Redmi | Redmi Buds 5C, 4–6 Pro and others, Xiaomi Buds | Battery, noise control with Light / Balanced / Deep, Transparency, EQ presets, find, firmware (after the challenge–response handshake) | Redmi Buds 5C verified on a real device |
+| JBL | Tune 770NC and other Airoha-based JBL models | Battery, chip info; noise control (Noise Cancelling, Ambient Aware, Off), EQ slot, Video mode, VoiceAware, volume limiter, auto power off where the headset reports them | Tune 770NC verified on a real device |
 | Google | Pixel Buds A-Series, Pro, Pro 2, 2a | Battery only (noise control needs your Google account key) | Fast Pair standard; untested |
 | Noise | Buds VS102 Plus and others | Connection, switching, Auto Switch, diagnostics | Early support |
 
@@ -47,11 +48,11 @@ Local install without GitHub: `scripts/install-local.sh`
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/HaloBar.app`.
-- `VERSION=1.5.2 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `VERSION=1.5.3 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
 - `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.5.2` and attach `dist/HaloBar-1.5.2.zip`.
+1. Push this repo to GitHub. Create release `v1.5.3` and attach `dist/HaloBar-1.5.3.zip`.
 2. Copy `Casks/halobar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/halobar`.
 
