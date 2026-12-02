@@ -1,10 +1,10 @@
 # BudsBar
 
-A macOS menu bar app for **Samsung Galaxy Buds** and **Realme / OnePlus / OPPO** earbuds. It gives you the phone-app controls on your Mac.
+A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, Soundcore, Nothing / CMF, Huawei / Honor and Google Pixel Buds**, with early support for **Noise**. It gives you the phone-app controls on your Mac.
 
 ## Features
 - Live 3D earbuds and case matched to your model and colour; they spin while connected
-- Brand themes: Galaxy violet for Samsung, crimson for OnePlus, teal for Realme and OPPO, tuned for Light and Dark Mode (or use your system accent colour)
+- Brand themes, tuned for Light and Dark Mode: Galaxy violet (Samsung), crimson (OnePlus), teal (Realme / OPPO), graphite (Sony), sky blue (Soundcore), dotted black-and-white (Nothing), copper (Huawei), coral (Pixel), electric blue (Noise). Or use your system accent colour
 - Panel material: Frosted, Liquid Glass (macOS 26+) or Solid, with a Light / Dark / System override
 - Battery for left, right and the case, with charging and in-ear status
 - Noise control: Off, Noise Cancelling, Transparency, Adaptive, with ANC strength and ambient level where the model has them
@@ -19,12 +19,18 @@ A macOS menu bar app for **Samsung Galaxy Buds** and **Realme / OnePlus / OPPO**
 - Diagnostics log in the app and at `~/Library/Logs/BudsBar.log`
 
 ## Supported
-| Brand | Models | Status |
-|---|---|---|
-| Samsung | Galaxy Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 FE, Buds3 Pro, Buds4, Buds4 Pro | Per-model features from GalaxyBudsClient's specs; not yet tested on real buds |
-| Realme / OnePlus / OPPO | Buds Air 5 Pro / 6 / 7 / 8, Buds T-series, OnePlus Buds, Nord Buds, OPPO Enco | Features detected from the buds on connect; Air 8 verified on a real device |
+| Brand | Models | What works | Status |
+|---|---|---|---|
+| Samsung | Galaxy Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 FE, Buds3 Pro, Buds4, Buds4 Pro | Full: battery, noise control, EQ, touch, find, per-model features | From GalaxyBudsClient's specs; not yet tested on real buds |
+| Realme / OnePlus / OPPO | Buds Air 5 Pro / 6 / 7 / 8, T-series, OnePlus Buds, Nord Buds, OPPO Enco | Full: features detected from the buds | Air 8 verified on a real device |
+| Sony | WH-1000XM3–XM6, WF-1000XM3–XM5, WF-C500, WF-C700N, LinkBuds, LinkBuds S | Battery, noise control, ambient level, EQ presets, Speak-to-Chat | From Gadgetbridge; untested |
+| Soundcore | Liberty, Life, Space and Note models | Battery, firmware, noise control on ANC models (no EQ yet) | From OpenSCQ30; untested |
+| Nothing / CMF | Ear (1), Ear (2), Ear (a), Ear (stick), CMF Buds 2, Buds Pro 2, Buds 2 Plus | Battery, noise control with strengths, EQ (CMF), low latency, find | From Gadgetbridge; untested |
+| Huawei / Honor | FreeBuds, FreeClip, FreeLace, Honor Earbuds | Battery, noise control with strengths, awareness | From OpenFreebuds; untested |
+| Google | Pixel Buds A-Series, Pro, Pro 2, 2a | Battery only (noise control needs your Google account key) | Fast Pair standard; untested |
+| Noise | Buds VS102 Plus and others | Connection, switching, Auto Switch, diagnostics | Early support |
 
-Not supported: Galaxy Buds (2019), Buds+, Buds Live and Buds Pro (2021), which use an older protocol.
+Not supported yet: Galaxy Buds (2019), Buds+, Buds Live and Buds Pro (2021) (older protocol), and Xiaomi / Redmi Buds (Bluetooth LE with an authentication handshake).
 
 Samsung's own Auto Switch only works between Galaxy devices on one Samsung account and can't include a Mac; BudsBar's Auto Switch to Mac is its own version.
 
@@ -40,11 +46,11 @@ Local install without GitHub: `scripts/install-local.sh`
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/BudsBar.app`.
-- `VERSION=1.3.0 GITHUB_REPO=you/BudsBar scripts/package.sh` creates the release zip and `Casks/budsbar.rb`.
+- `VERSION=1.4.0 GITHUB_REPO=you/BudsBar scripts/package.sh` creates the release zip and `Casks/budsbar.rb`.
 - `open -n dist/BudsBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.3.0` and attach `dist/BudsBar-1.3.0.zip`.
+1. Push this repo to GitHub. Create release `v1.4.0` and attach `dist/BudsBar-1.4.0.zip`.
 2. Copy `Casks/budsbar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/budsbar`.
 
