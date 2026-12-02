@@ -21,6 +21,8 @@ protocol BudsDriver: AnyObject {
     var serviceUUIDs: [[UInt8]] { get }
     /// SDP service names that identify the control channel (matched case-insensitively), tried before the UUIDs.
     var preferredServiceNames: [String] { get }
+    /// RFCOMM channels to try when the buds don't advertise a usable service (e.g. Huawei uses 16).
+    var fixedChannels: [UInt8] { get }
     var state: BudsState { get }
     var transport: BudsTransport? { get set }
 
@@ -46,6 +48,7 @@ extension BudsDriver {
     func stop() {}
     func refresh() {}
     var preferredServiceNames: [String] { [] }
+    var fixedChannels: [UInt8] { [] }
     func setAncLevel(_ level: Int) {}
     func setAmbientVolume(_ value: Int) {}
     func setEqualizer(_ preset: Int) {}

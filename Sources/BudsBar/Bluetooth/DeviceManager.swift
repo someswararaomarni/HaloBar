@@ -63,6 +63,8 @@ final class DeviceManager: NSObject {
         if OppoDriver.matches(name) { return OppoDriver(name: name) }
         if let m = SonyDriver.Model.detect(name) { return SonyDriver(model: m) }
         if SoundcoreDriver.matches(name) { return SoundcoreDriver(name: name) }
+        if let m = NothingDriver.Model.detect(name) { return NothingDriver(model: m) }
+        if HuaweiDriver.matches(name) { return HuaweiDriver(name: name) }
         if NoiseDriver.matches(name) { return NoiseDriver(name: name) }
         if let model = SamsungDriver.Model.detect(name) { return SamsungDriver(model: model) }
         return nil

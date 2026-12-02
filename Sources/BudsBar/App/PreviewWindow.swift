@@ -26,6 +26,11 @@ enum PreviewWindow {
             driver = OppoDriver(name: modelName)
         } else if let modelName, let m = SonyDriver.Model.detect(modelName) {
             driver = SonyDriver(model: m)
+        } else if let modelName, let m = NothingDriver.Model.detect(modelName) {
+            driver = NothingDriver(model: m)
+        } else if let modelName, HuaweiDriver.matches(modelName) {
+            driver = HuaweiDriver(name: modelName)
+            driver.state.reportedFeatures.insert(.anc)
         } else if let modelName, SoundcoreDriver.matches(modelName) {
             driver = SoundcoreDriver(name: modelName)
         } else if let modelName, NoiseDriver.matches(modelName) {

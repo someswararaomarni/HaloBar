@@ -37,7 +37,7 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     var address: String { device.addressString ?? "" }
 
     func open() {
-        if driver.serviceUUIDs.isEmpty && driver.preferredServiceNames.isEmpty {
+        if driver.serviceUUIDs.isEmpty && driver.preferredServiceNames.isEmpty && driver.fixedChannels.isEmpty {
             // Basic support: nothing to talk to, so the buds count as connected straight away.
             status = .connected
             log("Basic support for \(driver.modelName): no control channel")
@@ -102,6 +102,7 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
             let uuid = IOBluetoothSDPUUID(bytes: &bytes, length: 16)
             if let r = device.getServiceRecord(for: uuid), let ch = channel(of: r) { add(ch) }
         }
+        for ch in driver.fixedChannels { add(BluetoothRFCOMMChannelID(ch)) }
         return out
     }
 

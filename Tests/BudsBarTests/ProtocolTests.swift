@@ -247,3 +247,47 @@ import Testing
         #expect(SoundcoreDriver(name: "Soundcore Life Note 3S").capabilities.noiseModes.isEmpty)
     }
 }
+
+@Suite struct NothingProtocolTests {
+    @Test func crcIsModbus() {
+        #expect(NothingDriver.crc16(Array("123456789".utf8)) == 0x4B37)   // CRC-16/MODBUS check value
+    }
+
+    @Test func roundTripAndBattery() {
+        let d = NothingDriver(model: .cmfBuds2Plus)
+        // Device reply: battery (wire 0x6001 -> 0xE001), 3 entries: left 80 charging, right 70, case 50.
+        var buf = NothingDriver.encode(control: 0x0120, command: 0x6001, fsn: 0, payload: [3, 0x02, 0x80 | 80, 0x03, 70, 0x04, 50])
+        for (cmd, p) in NothingDriver.decode(&buf) { d.handle(cmd, p) }
+        #expect(d.state.batteryLeft == 80 && d.state.chargingLeft && d.state.batteryRight == 70 && d.state.batteryCase == 50)
+        var buf2 = NothingDriver.encode(control: 0x0120, command: 0x401E, fsn: 0, payload: [0x01, 0x07, 0x00])
+        for (cmd, p) in NothingDriver.decode(&buf2) { d.handle(cmd, p) }
+        #expect(d.state.noiseMode == .ambient)
+    }
+
+    @Test func perModelFeatures() {
+        #expect(NothingDriver.Model.detect("Nothing ear (1)") == .ear1 && NothingDriver.Model.detect("Ear (2)") == .ear2)
+        #expect(NothingDriver.Model.detect("CMF Buds 2 Plus") == .cmfBuds2Plus && NothingDriver.Model.detect("CMF Buds 2") == .cmfBuds2)
+        #expect(!NothingDriver(model: .earA).capabilities.noiseModes.contains(.ambient))
+        #expect(NothingDriver(model: .cmfBuds2Plus).capabilities.noiseModes.contains(.adaptive))
+        #expect(NothingDriver(model: .ear1).capabilities.eqPresets.isEmpty && NothingDriver(model: .cmfBuds2).capabilities.eqPresets.count == 6)
+    }
+}
+
+@Suite struct HuaweiProtocolTests {
+    @Test func crcAndFrame() {
+        #expect(SamsungDriver.crc16(Array("123456789".utf8)) == 0x31C3)    // CRC-16/XMODEM check value
+        let f = HuaweiDriver.encode((0x01, 0x08), [(1, []), (2, []), (3, [])])
+        #expect(Array(f.prefix(12)) == RealmeAir8CaptureTests.hex("5A 00 09 00 01 08 01 00 02 00 03 00") && f.count == 14)
+    }
+
+    @Test func parsesBatteryAndAnc() {
+        let d = HuaweiDriver(name: "HUAWEI FreeBuds 5i")
+        #expect(d.capabilities.noiseModes.isEmpty)   // nothing shown until the buds answer
+        var buf = HuaweiDriver.encode((0x01, 0x08), [(1, [70]), (2, [80, 60, 90]), (3, [0x00, 0x00, 0x01])])
+            + HuaweiDriver.encode((0x2B, 0x2A), [(1, [2, 1])])
+        for (cmd, t) in HuaweiDriver.decode(&buf) { d.handle(cmd, t) }
+        #expect(d.state.batteryLeft == 80 && d.state.batteryRight == 60 && d.state.batteryCase == 90 && d.state.chargingCase)
+        #expect(d.state.noiseMode == .anc && d.state.ancLevel == 2 && d.capabilities.ancLevels.count == 3)
+        #expect(HuaweiDriver.matches("HUAWEI FreeBuds Pro 3") && !HuaweiDriver.matches("realme Buds Air8"))
+    }
+}
