@@ -3,6 +3,8 @@
 A macOS menu bar app for **Samsung Galaxy Buds** and **Realme / OnePlus / OPPO** earbuds. It gives you the phone-app controls on your Mac.
 
 ## Features
+- Live 3D earbuds and case matched to your model and colour; they spin while connected
+- Native macOS design: Control Center–style panel, system accent colour, full Light and Dark Mode
 - Battery for left, right and the case, with charging and in-ear status
 - Noise control: Off, Noise Cancelling, Ambient, Adaptive, with ANC strength and ambient level
 - Equalizer presets (Samsung)
@@ -11,13 +13,13 @@ A macOS menu bar app for **Samsung Galaxy Buds** and **Realme / OnePlus / OPPO**
 - Game mode, Hi-Res audio, dual-device connection (Realme), voice detect, sidetone, seamless switching (Samsung)
 - One-click connect and disconnect, and switching between paired buds
 - Battery % in the menu bar, low battery alerts, launch at login
-- Diagnostics log for protocol debugging
+- Diagnostics log in the app and at `~/Library/Logs/BudsBar.log`
 
 ## Supported
 | Brand | Models | Status |
 |---|---|---|
 | Samsung | Galaxy Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds4, Buds4 Pro | Protocol from GalaxyBudsClient; Buds4 layout partly guessed |
-| Realme / OnePlus / OPPO | Buds Air 6/7/8, T-series, OnePlus Buds, Enco | Protocol from Gadgetbridge; Air 8 untested |
+| Realme / OnePlus / OPPO | Buds Air 6/7/8, T-series, OnePlus Buds, Enco | Protocol from Gadgetbridge; Air 8 verified on a real device (reading settings) |
 
 ## Install
 ```bash
