@@ -96,7 +96,7 @@ struct HeaderView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
-                    Text([session?.device.name, session?.driver.modelName, current?.name].compactMap { $0 }.first { !$0.isEmpty } ?? "BudsBar")
+                    Text([session?.device.name, session?.driver.modelName, current?.name].compactMap { $0 }.first { !$0.isEmpty } ?? "HaloBar")
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                     if manager.devices.count > 1 {
@@ -412,7 +412,7 @@ struct FooterView: View {
         VStack(spacing: 0) {
             Divider().padding(.bottom, 4)
             MenuRow(title: "Bluetooth Settings…") { openBluetoothSettings() }
-            MenuRow(title: "Quit BudsBar", trailing: "⌘Q") { NSApp.terminate(nil) }
+            MenuRow(title: "Quit HaloBar", trailing: "⌘Q") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
         .padding(.horizontal, -6)
@@ -425,7 +425,7 @@ func openBluetoothSettings() {
     }
 }
 
-/// Shown for buds whose control protocol BudsBar doesn't know yet (Noise).
+/// Shown for buds whose control protocol HaloBar doesn't know yet (Noise).
 struct LimitedSupportCard: View {
     let session: BudsSession
     @StateObject private var copied = PendingChange()
@@ -438,7 +438,7 @@ struct LimitedSupportCard: View {
                      : "Noise control, EQ and touch settings aren't available for \(session.driver.modelName) yet. Connection, switching and Auto Switch to Mac work.")
                     .font(.system(size: 12))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Copy the diagnostics and send them to the BudsBar developer to help add full support.")
+                Text("Copy the diagnostics and send them to the HaloBar developer to help add full support.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {

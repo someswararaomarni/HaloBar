@@ -1,4 +1,4 @@
-# BudsBar
+# HaloBar
 
 A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, Soundcore, Nothing / CMF, Huawei / Honor and Google Pixel Buds**, with early support for **Noise**. It gives you the phone-app controls on your Mac.
 
@@ -16,7 +16,7 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 - Only the features your model has are shown
 - One-click connect and disconnect, and switching between paired buds
 - Battery % in the menu bar, low battery alerts, launch at login
-- Diagnostics log in the app and at `~/Library/Logs/BudsBar.log`
+- Diagnostics log in the app and at `~/Library/Logs/HaloBar.log`
 
 ## Supported
 | Brand | Models | What works | Status |
@@ -32,26 +32,26 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 
 Not supported yet: Galaxy Buds (2019), Buds+, Buds Live and Buds Pro (2021) (older protocol), and Xiaomi / Redmi Buds (Bluetooth LE with an authentication handshake).
 
-Samsung's own Auto Switch only works between Galaxy devices on one Samsung account and can't include a Mac; BudsBar's Auto Switch to Mac is its own version.
+Samsung's own Auto Switch only works between Galaxy devices on one Samsung account and can't include a Mac; HaloBar's Auto Switch to Mac is its own version.
 
 ## Install
 ```bash
 brew tap someswararaomarni/tap
 brew trust someswararaomarni/tap
-brew install --cask someswararaomarni/tap/budsbar
+brew install --cask someswararaomarni/tap/halobar
 ```
-Update with `brew upgrade --cask budsbar`.
+Update with `brew upgrade --cask halobar`.
 Local install without GitHub: `scripts/install-local.sh`
 
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
-- `scripts/build.sh` builds a universal `dist/BudsBar.app`.
-- `VERSION=1.4.0 GITHUB_REPO=you/BudsBar scripts/package.sh` creates the release zip and `Casks/budsbar.rb`.
-- `open -n dist/BudsBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
+- `scripts/build.sh` builds a universal `dist/HaloBar.app`.
+- `VERSION=1.4.0 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.4.0` and attach `dist/BudsBar-1.4.0.zip`.
-2. Copy `Casks/budsbar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
-3. Anyone can then run `brew install --cask someswararaomarni/tap/budsbar`.
+1. Push this repo to GitHub. Create release `v1.4.0` and attach `dist/HaloBar-1.4.0.zip`.
+2. Copy `Casks/halobar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
+3. Anyone can then run `brew install --cask someswararaomarni/tap/halobar`.
 
 MIT licensed. Not affiliated with any of the brands above.

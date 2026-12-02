@@ -3,7 +3,7 @@ import IOBluetooth
 import SceneKit
 import SwiftUI
 
-/// `BudsBar --preview [samsung|realme]` opens the popover in a normal window with demo data.
+/// `HaloBar --preview [samsung|realme]` opens the popover in a normal window with demo data.
 /// Handy for UI work and screenshots without real earbuds.
 enum PreviewWindow {
     static var window: NSWindow?
@@ -83,7 +83,7 @@ enum PreviewWindow {
         let host = NSHostingView(rootView: PopoverView(manager: manager).background(.regularMaterial))
         let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 372, height: 700),
                          styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-        w.title = "BudsBar Preview"
+        w.title = "HaloBar Preview"
         w.titlebarAppearsTransparent = true
         w.contentView = host
         w.setContentSize(host.fittingSize)

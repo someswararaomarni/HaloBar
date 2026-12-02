@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "BudsBar",
+    name: "HaloBar",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "BudsBar",
-            path: "Sources/BudsBar",
+            name: "HaloBar",
+            path: "Sources/HaloBar",
             linkerSettings: [
                 .linkedFramework("IOBluetooth"),
                 .linkedFramework("ServiceManagement"),
@@ -15,9 +15,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "BudsBarTests",
-            dependencies: ["BudsBar"],
-            path: "Tests/BudsBarTests"
+            name: "HaloBarTests",
+            dependencies: ["HaloBar"],
+            path: "Tests/HaloBarTests"
         ),
     ]
 )

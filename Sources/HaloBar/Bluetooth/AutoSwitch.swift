@@ -10,7 +10,7 @@ enum AudioActivity {
         return false
     }
 
-    /// Bundle IDs (or "pid N") of processes with an active output stream, excluding BudsBar itself.
+    /// Bundle IDs (or "pid N") of processes with an active output stream, excluding HaloBar itself.
     static func playingApps() -> [String] {
         guard #available(macOS 14.2, *) else { return [] }
         var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
@@ -60,7 +60,7 @@ enum AudioActivity {
 /// "Auto switch to Mac": when an app starts playing sound on this Mac, connect the buds here;
 /// after the Mac has been quiet for a while, let them go so the phone can take them back.
 ///
-/// This is BudsBar's own switching. Samsung's Auto Switch only runs between Galaxy devices
+/// This is HaloBar's own switching. Samsung's Auto Switch only runs between Galaxy devices
 /// signed in to one Samsung account and can't include a Mac.
 final class AutoSwitcher {
     enum Release: Int, CaseIterable, Identifiable {

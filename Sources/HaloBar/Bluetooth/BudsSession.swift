@@ -3,7 +3,7 @@ import IOBluetooth
 import Observation
 import os
 
-let logger = Logger(subsystem: "app.budsbar", category: "bluetooth")
+let logger = Logger(subsystem: "app.halobar", category: "bluetooth")
 
 /// One RFCOMM control connection to one pair of buds.
 /// Tries each of the driver's service UUIDs until the buds answer.
@@ -224,9 +224,9 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     }
 }
 
-/// Plain-text log at ~/Library/Logs/BudsBar.log (trimmed to ~500 KB) so diagnostics survive restarts.
+/// Plain-text log at ~/Library/Logs/HaloBar.log (trimmed to ~500 KB) so diagnostics survive restarts.
 enum LogFile {
-    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/BudsBar.log")
+    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/HaloBar.log")
     static func append(_ message: String) {
         let line = "\(Date.now.ISO8601Format())  \(message)\n"
         guard let data = line.data(using: .utf8) else { return }

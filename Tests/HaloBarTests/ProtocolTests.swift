@@ -1,5 +1,5 @@
 import Testing
-@testable import BudsBar
+@testable import HaloBar
 
 @Suite struct SamsungFramingTests {
     @Test func encodesNoiseControlFrame() {

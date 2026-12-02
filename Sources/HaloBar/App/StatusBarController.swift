@@ -114,7 +114,7 @@ final class StatusBarController: NSObject {
     private func updateLabel() {
         guard let button = statusItem.button else { return }
         let connected = manager.session?.status == .connected
-        let image = NSImage(systemSymbolName: connected ? "earbuds" : "earbuds.case", accessibilityDescription: "BudsBar")
+        let image = NSImage(systemSymbolName: connected ? "earbuds" : "earbuds.case", accessibilityDescription: "HaloBar")
         image?.isTemplate = true
         button.image = image
         let showPercent = UserDefaults.standard.object(forKey: "showPercent") as? Bool ?? true

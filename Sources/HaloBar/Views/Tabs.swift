@@ -227,7 +227,7 @@ struct DeviceTab: View {
                             .fixedSize()
                         }
                         if driver.family == .samsung {
-                            Text("Samsung's own Auto Switch only works between Galaxy devices on one Samsung account. This is BudsBar's version for your Mac.")
+                            Text("Samsung's own Auto Switch only works between Galaxy devices on one Samsung account. This is HaloBar's version for your Mac.")
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -278,7 +278,7 @@ struct DeviceTab: View {
                 }
             }
 
-            Module(title: "BudsBar") {
+            Module(title: "HaloBar") {
                 VStack(spacing: 10) {
                     SwitchRow(title: "Open at Login", isOn: launchAtLogin.isOn) { launchAtLogin.set($0) }
                     SwitchRow(title: "Battery in Menu Bar", isOn: showPercent) { showPercent = $0 }

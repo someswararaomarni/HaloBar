@@ -1,11 +1,11 @@
 cask "budsbar" do
-  version "__VERSION__"
-  sha256 "__SHA256__"
+  version "1.4.0"
+  sha256 "064b77e3663fce3154a91c298e8aea85b79baf1183853608879bdd690b352408"
 
-  url "https://github.com/__REPO__/releases/download/v#{version}/BudsBar-#{version}.zip"
+  url "https://github.com/someswararaomarni/BudsBar/releases/download/v#{version}/BudsBar-#{version}.zip"
   name "BudsBar"
   desc "Menu bar controls for Samsung Galaxy Buds and Realme/OnePlus earbuds"
-  homepage "https://github.com/__REPO__"
+  homepage "https://github.com/someswararaomarni/BudsBar"
 
   depends_on macos: :sonoma
 

@@ -1,7 +1,7 @@
 import Foundation
 import IOBluetooth
 
-/// `BudsBar --probe-channels <file> <ch,ch,...>`: opens each RFCOMM channel on the connected OPPO-family buds,
+/// `HaloBar --probe-channels <file> <ch,ch,...>`: opens each RFCOMM channel on the connected OPPO-family buds,
 /// sends a battery request, and records what comes back. Firmware-update channels must not be listed.
 final class ChannelProbe: NSObject, IOBluetoothRFCOMMChannelDelegate {
     static var shared: ChannelProbe?

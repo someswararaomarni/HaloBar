@@ -1,7 +1,7 @@
 import Foundation
 import IOBluetooth
 
-/// `BudsBar --probe <file>`: writes every SDP service (name, UUIDs, RFCOMM channel) of the paired buds to a file.
+/// `HaloBar --probe <file>`: writes every SDP service (name, UUIDs, RFCOMM channel) of the paired buds to a file.
 enum Probe {
     static func runIfRequested() {
         let args = CommandLine.arguments

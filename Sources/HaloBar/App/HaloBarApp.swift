@@ -3,10 +3,11 @@ import SwiftUI
 import UserNotifications
 
 @main
-struct BudsBarApp: App {
+struct HaloBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
+        SettingsMigration.importFromBudsBar()
         if Bundle.main.bundleIdentifier != nil {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
@@ -36,5 +37,17 @@ enum LaunchAtLogin {
         } catch {
             logger.error("Launch at login: \(error.localizedDescription, privacy: .public)")
         }
+    }
+}
+
+/// HaloBar used to be called BudsBar (bundle id app.budsbar.BudsBar). On first launch, copy its settings
+/// (theme, buds colours, auto switch, remembered RFCOMM channels…) so nothing has to be set up again.
+enum SettingsMigration {
+    static func importFromBudsBar() {
+        let d = UserDefaults.standard
+        guard !d.bool(forKey: "importedBudsBarSettings"),
+              let old = UserDefaults(suiteName: "app.budsbar.BudsBar")?.persistentDomain(forName: "app.budsbar.BudsBar") else { return }
+        for (key, value) in old where d.object(forKey: key) == nil { d.set(value, forKey: key) }
+        d.set(true, forKey: "importedBudsBarSettings")
     }
 }
