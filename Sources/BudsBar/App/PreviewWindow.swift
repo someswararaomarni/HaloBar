@@ -24,6 +24,8 @@ enum PreviewWindow {
             driver = SamsungDriver(model: m)
         } else if let modelName, OppoDriver.matches(modelName) {
             driver = OppoDriver(name: modelName)
+        } else if let modelName, NoiseDriver.matches(modelName) {
+            driver = NoiseDriver(name: modelName)
         } else {
             driver = realme ? OppoDriver(name: "realme Buds Air8") : SamsungDriver(model: .buds4Pro)
         }

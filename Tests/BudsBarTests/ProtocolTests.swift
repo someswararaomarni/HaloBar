@@ -171,3 +171,15 @@ import Testing
         #expect(SamsungDriver.Model.detect("Galaxy Buds3 FE") == .buds3FE)
     }
 }
+
+@Suite struct NoiseDetectionTests {
+    @Test func recognisesNoiseNames() {
+        for n in ["Noise Buds VS102 Plus", "Buds VS102 Plus", "Noise Air Buds Pro 3", "VS104"] {
+            #expect(NoiseDriver.matches(n), "\(n)")
+            #expect(!OppoDriver.matches(n) && SamsungDriver.Model.detect(n) == nil, "\(n)")
+        }
+        #expect(!NoiseDriver.matches("realme Buds Air8") && !NoiseDriver.matches("Galaxy Buds4 Pro"))
+        #expect(NoiseDriver(name: "Noise Buds VS102 Plus").capabilities.noiseModes.isEmpty)
+        #expect(ThemeBrand.of(family: .noise, name: nil) == .noise)
+    }
+}

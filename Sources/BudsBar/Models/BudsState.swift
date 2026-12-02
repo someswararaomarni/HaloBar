@@ -5,6 +5,7 @@ import Observation
 enum BudsFamily: String {
     case samsung = "Samsung Galaxy Buds"
     case oppo = "Realme / OnePlus / OPPO"
+    case noise = "Noise"
 }
 
 enum NoiseMode: String, CaseIterable, Identifiable {

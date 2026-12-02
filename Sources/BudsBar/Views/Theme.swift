@@ -98,13 +98,14 @@ struct AccentColors {
 
 /// Which brand's colours the popover wears.
 enum ThemeBrand {
-    case samsung, oneplus, realme
+    case samsung, oneplus, realme, noise
 
     static func of(family: BudsFamily?, name: String?) -> ThemeBrand? {
         guard let family else { return nil }
         switch family {
         case .samsung: return .samsung
         case .oppo: return (name ?? "").lowercased().contains("oneplus") ? .oneplus : .realme
+        case .noise: return .noise
         }
     }
 
@@ -112,6 +113,7 @@ enum ThemeBrand {
         switch self {
         case .samsung: AccentColors(light: 0x7B3FF2, dark: 0xA57BFF, onLight: 0xFFFFFF, onDark: 0xFFFFFF)   // Galaxy violet
         case .oneplus: AccentColors(light: 0xE5303F, dark: 0xFF5F6A, onLight: 0xFFFFFF, onDark: 0xFFFFFF)   // Crimson
+        case .noise: AccentColors(light: 0xE8590C, dark: 0xFF8A3D, onLight: 0xFFFFFF, onDark: 0x2B1200)  // Noise orange (proposal)
         case .realme: AccentColors(light: 0x0E9C9C, dark: 0x3DD6C6, onLight: 0xFFFFFF, onDark: 0x06302C)    // Teal
         }
     }

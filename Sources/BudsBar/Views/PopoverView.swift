@@ -317,27 +317,39 @@ struct ConnectedView: View {
                 .animation(.snappy(duration: 0.22), value: state.noiseMode)
             }
 
-            Picker("", selection: $tab) {
-                ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            // Tab content scrolls only if it wouldn't fit under the menu bar on this screen.
-            ScrollView {
-                Group {
-                    switch tab {
-                    case .sound: SoundTab(driver: driver)
-                    case .controls: ControlsTab(driver: driver)
-                    case .device: DeviceTab(session: session)
+            if driver.family == .noise {
+                // No vendor controls yet: explain, offer diagnostics, then the general settings.
+                ScrollView {
+                    VStack(spacing: 10) {
+                        LimitedSupportCard(session: session)
+                        DeviceTab(session: session)
                     }
                 }
-                .id(tab)
-                .transition(.opacity)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: Self.tabMaxHeight)
+            } else {
+                Picker("", selection: $tab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                // Tab content scrolls only if it wouldn't fit under the menu bar on this screen.
+                ScrollView {
+                    Group {
+                        switch tab {
+                        case .sound: SoundTab(driver: driver)
+                        case .controls: ControlsTab(driver: driver)
+                        case .device: DeviceTab(session: session)
+                        }
+                    }
+                    .id(tab)
+                    .transition(.opacity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.automatic)
+                .frame(maxHeight: Self.tabMaxHeight)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.automatic)
-            .frame(maxHeight: Self.tabMaxHeight)
         }
         .animation(.snappy(duration: 0.2), value: tab)
     }
@@ -410,5 +422,34 @@ struct FooterView: View {
 func openBluetoothSettings() {
     if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
         NSWorkspace.shared.open(url)
+    }
+}
+
+/// Shown for buds whose control protocol BudsBar doesn't know yet (Noise).
+struct LimitedSupportCard: View {
+    let session: BudsSession
+    @StateObject private var copied = PendingChange()
+
+    var body: some View {
+        Module(title: "Early support") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Noise control, EQ and touch settings aren't available for \(session.driver.modelName) yet. Connection, switching and Auto Switch to Mac work.")
+                    .font(.system(size: 12))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Copy the diagnostics and send them to the BudsBar developer to help add full support.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    session.logServices()
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(session.logLines.joined(separator: "\n"), forType: .string)
+                    copied.value = true
+                } label: {
+                    Label(copied.value == true ? "Copied" : "Copy Diagnostics",
+                          systemImage: copied.value == true ? "checkmark" : "doc.on.doc")
+                }
+                .controlSize(.small)
+            }
+        }
     }
 }

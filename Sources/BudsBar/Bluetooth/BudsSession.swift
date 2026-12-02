@@ -37,6 +37,13 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     var address: String { device.addressString ?? "" }
 
     func open() {
+        if driver.serviceUUIDs.isEmpty && driver.preferredServiceNames.isEmpty {
+            // Basic support: nothing to talk to, so the buds count as connected straight away.
+            status = .connected
+            log("Basic support for \(driver.modelName): no control channel")
+            logServices()
+            return
+        }
         status = .connecting
         channels = nil
         tryNextChannel()
@@ -51,6 +58,22 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
         }
         channel = nil
         status = .closed
+    }
+
+    /// Writes every SDP service the buds offer (name, RFCOMM channel) to the log, for adding full support.
+    func logServices() {
+        let records = (device.services as? [IOBluetoothSDPServiceRecord]) ?? []
+        log("SDP services (\(records.count)):")
+        for r in records {
+            var ch: BluetoothRFCOMMChannelID = 0
+            let rf = r.getRFCOMMChannelID(&ch) == kIOReturnSuccess ? "rfcomm \(ch)" : "no rfcomm"
+            var uuids: [String] = []
+            if let attrs = r.attributes as? [NSNumber: IOBluetoothSDPDataElement],
+               let list = attrs[1]?.getArrayValue() as? [IOBluetoothSDPDataElement] {
+                uuids = list.compactMap { $0.getUUIDValue()?.description }
+            }
+            log("  \(r.getServiceName() ?? "(unnamed)") · \(rf) · \(uuids.joined(separator: ", "))")
+        }
     }
 
     // MARK: Channel discovery

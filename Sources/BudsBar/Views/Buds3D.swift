@@ -73,6 +73,7 @@ extension BudsDriver {
     var defaultLook: BudsLook {
         if let s = self as? SamsungDriver { return s.defaultLook }
         if let o = self as? OppoDriver { return o.defaultLook }
+        if self is NoiseDriver { return BudsLook(bud: .stem, caseShape: .pebble, finish: .black) }
         return BudsLook(bud: .stem, caseShape: .pebble, finish: .white)
     }
 }

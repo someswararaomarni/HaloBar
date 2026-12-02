@@ -61,6 +61,7 @@ final class DeviceManager: NSObject {
     static func driver(for device: IOBluetoothDevice) -> BudsDriver? {
         let name = device.name ?? ""
         if OppoDriver.matches(name) { return OppoDriver(name: name) }
+        if NoiseDriver.matches(name) { return NoiseDriver(name: name) }
         if let model = SamsungDriver.Model.detect(name) { return SamsungDriver(model: model) }
         return nil
     }
