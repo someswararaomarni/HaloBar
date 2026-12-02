@@ -10,6 +10,7 @@ protocol BudsTransport: AnyObject {
 
 enum BudsToggle {
     case gameMode, detectConversations, sidetone, seamlessConnection, outsideDoubleTap, hiResAudio, multipoint
+    case volumeLimit, autoPowerOff
 }
 
 /// One implementation per wire protocol. All calls happen on the main thread.

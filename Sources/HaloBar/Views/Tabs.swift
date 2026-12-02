@@ -24,7 +24,7 @@ struct SoundTab: View {
                 }
             }
 
-            if caps.gameMode || caps.hiResAudio || caps.detectConversations || caps.sidetone {
+            if caps.gameMode || caps.hiResAudio || caps.detectConversations || caps.sidetone || caps.volumeLimit || caps.autoPowerOff {
                 Module(title: "Listening") {
                     VStack(spacing: 10) {
                         if caps.gameMode {
@@ -72,6 +72,14 @@ struct SoundTab: View {
                         if caps.sidetone {
                             SwitchRow(title: "Hear Yourself on Calls", caption: "Ambient sound during calls",
                                       isOn: state.sidetone) { driver.setToggle(.sidetone, $0) }
+                        }
+                        if caps.volumeLimit {
+                            SwitchRow(title: "Volume Limiter", caption: "Caps the maximum volume to protect your hearing",
+                                      isOn: state.volumeLimit) { driver.setToggle(.volumeLimit, $0) }
+                        }
+                        if caps.autoPowerOff {
+                            SwitchRow(title: "Auto Power Off", caption: "Turn off after 30 minutes without audio",
+                                      isOn: state.autoPowerOff) { driver.setToggle(.autoPowerOff, $0) }
                         }
                     }
                 }

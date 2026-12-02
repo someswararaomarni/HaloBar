@@ -27,7 +27,15 @@ final class JBLDriver: BudsDriver {
     var preferredServiceNames: [String] { ["Airoha_APP"] }
     var capabilities: Capabilities {
         var c = Capabilities()
-        if state.reportedFeatures.contains(.anc) { c.noiseModes = [.off, .anc, .ambient] }
+        let r = state.reportedFeatures
+        if r.contains(.anc) { c.noiseModes = [.off, .anc, .ambient] }
+        if r.contains(.equalizer) {
+            c.eqPresets = [Choice(id: 0, title: "Off"), Choice(id: 1, title: "Built-in"), Choice(id: 3, title: "My EQ (JBL app)")]
+        }
+        c.gameMode = r.contains(.gameMode)
+        c.sidetone = r.contains(.sidetone)
+        c.volumeLimit = r.contains(.volumeLimit)
+        c.autoPowerOff = r.contains(.autoPowerOff)
         return c
     }
 
@@ -52,6 +60,9 @@ final class JBLDriver: BudsDriver {
         return out
     }
 
+    /// Diagnostics: send an arbitrary read query over the live connection.
+    func sendQuery(_ id: UInt16, _ payload: [UInt8]) { send(id, payload) }
+
     private func send(_ id: UInt16, _ payload: [UInt8] = []) {
         transport?.log(String(format: "→ %04X ", id) + payload.hex)
         transport?.write(Self.frame(id, payload))
@@ -61,6 +72,11 @@ final class JBLDriver: BudsDriver {
         send(0x0CD6, [0x00])   // battery
         send(0x1E08)           // chip / firmware build
         send(0x0901, [0x05, 0x00])   // noise mode
+        send(0x0901, [0x00, 0x00])   // EQ slot
+        send(0x1101, [0xA9, 0x00])   // Smart Audio & Video
+        send(0x2C83, [0x07, 0x00])   // VoiceAware
+        send(0x2C83, [0x01, 0x00])   // auto power off
+        send(0x0014)                 // volume limiter
         pollTimer?.invalidate()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.send(0x0CD6, [0x00]) }
     }
@@ -89,6 +105,22 @@ final class JBLDriver: BudsDriver {
             case 0x0A: state.noiseMode = .ambient
             default: state.noiseMode = nil   // e.g. TalkThru, which HaloBar doesn't offer
             }
+        case 0x0901 where p.count >= 4 && p[0] == 0x00 && p[1] == 0x00 && p[2] == 0x00:
+            state.reportedFeatures.insert(.equalizer)
+            state.eqPreset = Int(p[3])
+        case 0x1101 where type == 0x5B && p.count >= 7 && p[0] == 0x00:
+            // [status, ?, ?, AAC LE16, SBC LE16, …]: 256 = audio profile, 197 = video (low latency).
+            state.reportedFeatures.insert(.gameMode)
+            state.gameMode = (Int(p[3]) | Int(p[4]) << 8) == 197
+        case 0x2C83 where p.count >= 4 && p[0] == 0x00:
+            switch p[1] {
+            case 0x07: state.reportedFeatures.insert(.sidetone); state.sidetone = p[3] == 0x01
+            case 0x01: state.reportedFeatures.insert(.autoPowerOff); state.autoPowerOff = p[3] == 0x01
+            default: break
+            }
+        case 0x0014 where type == 0x5B && p.count >= 2 && p[0] == 0x00:
+            state.reportedFeatures.insert(.volumeLimit)
+            state.volumeLimit = p[1] == 0x01
         case 0x1E08 where p.count > 1:
             // [status] then NUL-padded chip name, SDK name and build date.
             let fields = p.dropFirst().split(separator: 0).map { String(decoding: $0, as: UTF8.self) }.filter { !$0.isEmpty }
@@ -111,7 +143,37 @@ final class JBLDriver: BudsDriver {
         // The write is confirmed by reading the mode back.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.send(0x0901, [0x05, 0x00]) }
     }
+    func setEqualizer(_ preset: Int) {
+        state.eqPreset = preset
+        send(0x0900, [0x00, 0x00, UInt8(preset)])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.send(0x0901, [0x00, 0x00]) }
+    }
+
+    func setToggle(_ toggle: BudsToggle, _ on: Bool) {
+        switch toggle {
+        case .gameMode:
+            state.gameMode = on
+            // Smart Audio & Video profiles: [a8 00, AAC LE16, SBC LE16, latency LE32, latency LE32].
+            send(0x1101, on ? [0xA8, 0x00, 0xC5, 0x00, 0x2E, 0x00, 0x64, 0x00, 0x00, 0x00, 0xFA, 0x00, 0x00, 0x00]
+                            : [0xA8, 0x00, 0x00, 0x01, 0x35, 0x00, 0x96, 0x00, 0x00, 0x00, 0xFA, 0x00, 0x00, 0x00])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.send(0x1101, [0xA9, 0x00]) }
+        case .sidetone:
+            state.sidetone = on
+            send(0x2C82, [0x07, 0x00, on ? 0x01 : 0x00])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.send(0x2C83, [0x07, 0x00]) }
+        case .volumeLimit:
+            state.volumeLimit = on
+            send(0x0015, [on ? 0x01 : 0x00])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.send(0x0014) }
+        case .autoPowerOff:
+            state.autoPowerOff = on
+            send(0x2C82, [0x01, 0x00, on ? 0x01 : 0x00, 0x00, 0x08, 0x07])   // 30 minutes (1800 s)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.send(0x2C83, [0x01, 0x00]) }
+        default:
+            break
+        }
+    }
+
     func setGesture(_ key: GestureKey, action: Int) {}
     func setFindBuds(_ on: Bool) {}
-    func setToggle(_ toggle: BudsToggle, _ on: Bool) {}
 }

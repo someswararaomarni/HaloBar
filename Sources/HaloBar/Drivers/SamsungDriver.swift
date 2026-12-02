@@ -337,7 +337,7 @@ final class SamsungDriver: BudsDriver {
         case .sidetone: state.sidetone = on; send(.sidetone, [b])
         case .seamlessConnection: state.seamlessConnection = on; send(.seamlessConnection, [on ? 0 : 1])
         case .outsideDoubleTap: state.outsideDoubleTap = on; send(.outsideDoubleTap, [b])
-        case .hiResAudio, .multipoint: break
+        case .hiResAudio, .multipoint, .volumeLimit, .autoPowerOff: break
         }
     }
 }

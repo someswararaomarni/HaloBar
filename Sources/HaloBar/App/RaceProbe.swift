@@ -43,7 +43,22 @@ final class RaceProbe: NSObject, IOBluetoothRFCOMMChannelDelegate {
         lines.append("opened \(String(format: "0x%08X", status))")
         guard status == kIOReturnSuccess, !sent else { return }
         sent = true
-        for (label, f) in [("battery", Self.frame(0x0CD6, [0x00])), ("build version", Self.frame(0x1E08, []))] {
+        // Optional extra read queries: --race-probe <file> <name> <channel> ID:PAYLOAD,ID:PAYLOAD (hex, e.g. 0901:0000)
+        var queries: [(String, [UInt8])] = [("battery", Self.frame(0x0CD6, [0x00])), ("build version", Self.frame(0x1E08, []))]
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--race-probe"), a.count > i + 4 {
+            queries = a[i + 4].split(separator: ",").compactMap { item in
+                let parts = item.split(separator: ":")
+                guard let id = UInt16(parts[0], radix: 16) else { return nil }
+                let hex = parts.count > 1 ? String(parts[1]) : ""
+                let bytes = stride(from: 0, to: hex.count, by: 2).compactMap { k -> UInt8? in
+                    let s = hex.index(hex.startIndex, offsetBy: k)
+                    return UInt8(hex[s..<hex.index(s, offsetBy: 2)], radix: 16)
+                }
+                return (String(item), Self.frame(id, bytes))
+            }
+        }
+        for (label, f) in queries {
             var b = f
             _ = b.withUnsafeMutableBytes { c.writeSync($0.baseAddress, length: UInt16($0.count)) }
             lines.append("sent \(label): \(f.hex)")

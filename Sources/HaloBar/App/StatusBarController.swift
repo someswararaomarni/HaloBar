@@ -251,6 +251,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--probe") }) else { return }
         controller = StatusBarController(manager: DeviceManager.shared)
+        if let i = CommandLine.arguments.firstIndex(of: "--race-query"), CommandLine.arguments.count > i + 1 {
+            // Read-only RACE queries over the live JBL session: ID:PAYLOAD,ID:PAYLOAD (hex).
+            let list = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                guard let d = DeviceManager.shared.session?.driver as? JBLDriver else { LogFile.append("race-query: no JBL session"); return }
+                for (k, item) in list.split(separator: ",").enumerated() {
+                    let parts = item.split(separator: ":")
+                    guard let id = UInt16(parts[0], radix: 16) else { continue }
+                    let hex = parts.count > 1 ? Array(parts[1]) : []
+                    let bytes = stride(from: 0, to: hex.count, by: 2).compactMap { UInt8(String(hex[$0..<$0 + 2]), radix: 16) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(k) * 0.6) { d.sendQuery(id, bytes) }
+                }
+            }
+            return
+        }
+        if CommandLine.arguments.contains("--settings-test") {
+            // Flips each reported setting, logs the read-back, then restores the original value.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) {
+                guard let d = DeviceManager.shared.session?.driver else { LogFile.append("settings-test: no session"); return }
+                let s = d.state
+                let originals: [(BudsToggle, Bool?, () -> Bool?)] = [
+                    (.gameMode, s.gameMode, { s.gameMode }), (.sidetone, s.sidetone, { s.sidetone }),
+                    (.volumeLimit, s.volumeLimit, { s.volumeLimit }), (.autoPowerOff, s.autoPowerOff, { s.autoPowerOff }),
+                ]
+                var t = 0.0
+                for (toggle, original, read) in originals {
+                    guard let original else { LogFile.append("settings-test: \(toggle) not reported"); continue }
+                    for value in [!original, original] {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + t) { d.setToggle(toggle, value) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + t + 1.2) {
+                            LogFile.append("settings-test: \(toggle) set \(value), headset reports \(read().map { "\($0)" } ?? "?")")
+                        }
+                        t += 1.8
+                    }
+                }
+                if let eq = s.eqPreset {
+                    for value in [0, eq] {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + t) { d.setEqualizer(value) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + t + 1.2) {
+                            LogFile.append("settings-test: EQ slot set \(value), headset reports \(s.eqPreset.map { "\($0)" } ?? "?")")
+                        }
+                        t += 1.8
+                    }
+                }
+            }
+            return
+        }
         if CommandLine.arguments.contains("--noise-test") {
             // Steps through the noise modes on the connected buds, logging each read-back, then restores the original.
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {

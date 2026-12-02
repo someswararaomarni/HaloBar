@@ -86,6 +86,7 @@ struct GestureKey: Hashable {
 
 enum ReportedFeature: Hashable {
     case anc, ancLevels, gameMode, hiRes, multipoint, linkedDevices, wearStatus
+    case sidetone, volumeLimit, autoPowerOff, equalizer
     case gesture(Gesture)
 }
 
@@ -121,6 +122,8 @@ struct Capabilities {
     var hiResAudio = false
     var multipoint = false
     var linkedDevices = false
+    var volumeLimit = false
+    var autoPowerOff = false
 }
 
 /// Live state of the connected buds. Every field is optional/unknown until the buds report it.
@@ -147,6 +150,8 @@ final class BudsState {
     var outsideDoubleTap: Bool?
     var hiResAudio: Bool?
     var multipoint: Bool?
+    var volumeLimit: Bool?
+    var autoPowerOff: Bool?
     var touchLocked: Bool?
     var gestureActions: [GestureKey: Int] = [:]
 

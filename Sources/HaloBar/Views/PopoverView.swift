@@ -324,7 +324,7 @@ struct ConnectedView: View {
                 .animation(.snappy(duration: 0.22), value: state.noiseMode)
             }
 
-            if driver.family == .noise || driver.family == .pixel || driver.family == .jbl {
+            if driver.family == .noise || driver.family == .pixel || (driver.family == .jbl && caps.noiseModes.isEmpty) {
                 // No vendor controls yet: explain, offer diagnostics, then the general settings.
                 ScrollView {
                     VStack(spacing: 10) {
