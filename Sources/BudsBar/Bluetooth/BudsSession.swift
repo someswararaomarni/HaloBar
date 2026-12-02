@@ -22,7 +22,8 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     var logLines: [String] = []
 
     @ObservationIgnored private var channel: IOBluetoothRFCOMMChannel?
-    @ObservationIgnored private var candidate = 0
+    @ObservationIgnored private var channels: [BluetoothRFCOMMChannelID]?
+    @ObservationIgnored private var currentChannelID: BluetoothRFCOMMChannelID = 0
     @ObservationIgnored private var refreshedSDP = false
     @ObservationIgnored private var handshakeTimer: Timer?
 
@@ -37,8 +38,8 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
 
     func open() {
         status = .connecting
-        candidate = 0
-        tryNextService()
+        channels = nil
+        tryNextChannel()
     }
 
     func close() {
@@ -54,46 +55,83 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
 
     // MARK: Channel discovery
 
-    private func tryNextService() {
-        let uuids = driver.serviceUUIDs
-        guard candidate < uuids.count else {
+    private var cacheKey: String { "rfcomm.\(address)" }
+
+    /// Candidate RFCOMM channels, best first: the one that worked last time, services the driver
+    /// recognises by name, then services matching the driver's UUIDs. Firmware-update services are never used.
+    private func candidateChannels() -> [BluetoothRFCOMMChannelID] {
+        var out: [BluetoothRFCOMMChannelID] = []
+        func add(_ ch: BluetoothRFCOMMChannelID) { if ch != 0, !out.contains(ch) { out.append(ch) } }
+        let records = (device.services as? [IOBluetoothSDPServiceRecord]) ?? []
+        func channel(of r: IOBluetoothSDPServiceRecord) -> BluetoothRFCOMMChannelID? {
+            let name = (r.getServiceName() ?? "").uppercased()
+            if name.contains("OTA") || name.contains("DFU") { return nil }
+            var ch: BluetoothRFCOMMChannelID = 0
+            return r.getRFCOMMChannelID(&ch) == kIOReturnSuccess ? ch : nil
+        }
+        if let cached = UserDefaults.standard.object(forKey: cacheKey) as? Int { add(BluetoothRFCOMMChannelID(cached)) }
+        for wanted in driver.preferredServiceNames {
+            for r in records where (r.getServiceName() ?? "").localizedCaseInsensitiveContains(wanted) {
+                if let ch = channel(of: r) { add(ch) }
+            }
+        }
+        for var bytes in driver.serviceUUIDs {
+            let uuid = IOBluetoothSDPUUID(bytes: &bytes, length: 16)
+            if let r = device.getServiceRecord(for: uuid), let ch = channel(of: r) { add(ch) }
+        }
+        return out
+    }
+
+    private func tryNextChannel() {
+        if channels == nil {
+            channels = candidateChannels()
+            log("Candidate channels: \(channels!.map(String.init).joined(separator: ", "))")
+        }
+        guard let next = channels?.first else {
             if !refreshedSDP {
                 refreshedSDP = true
-                candidate = 0
+                channels = nil
                 log("Refreshing service list (SDP)…")
                 device.performSDPQuery(self)
             } else {
-                status = .failed("The buds didn't open a control channel. Make sure they're connected to this Mac.")
+                status = .failed("The buds didn't answer on any control channel. Make sure they're connected to this Mac, not just paired.")
             }
             return
         }
-        var bytes = uuids[candidate]
-        candidate += 1
-        let uuid = IOBluetoothSDPUUID(bytes: &bytes, length: 16)
-        guard let record = device.getServiceRecord(for: uuid) else {
-            log("Service \(Array(bytes.prefix(4)).hex)… not offered")
-            tryNextService()
-            return
-        }
-        var channelID: BluetoothRFCOMMChannelID = 0
-        guard record.getRFCOMMChannelID(&channelID) == kIOReturnSuccess else {
-            log("Service \(Array(bytes.prefix(4)).hex)… has no RFCOMM channel")
-            tryNextService()
-            return
-        }
-        log("Opening RFCOMM channel \(channelID)")
+        channels?.removeFirst()
+        currentChannelID = next
+        log("Opening RFCOMM channel \(next)")
         var opened: IOBluetoothRFCOMMChannel?
-        let result = device.openRFCOMMChannelAsync(&opened, withChannelID: channelID, delegate: self)
+        let result = device.openRFCOMMChannelAsync(&opened, withChannelID: next, delegate: self)
         if result != kIOReturnSuccess {
             log(String(format: "Open failed (0x%08X)", result))
-            tryNextService()
+            tryNextChannel()
             return
         }
         channel = opened
+        armHandshakeTimer()
+    }
+
+    private func abandonChannel(_ reason: String) {
+        log(reason)
+        handshakeTimer?.invalidate()
+        driver.stop()
+        channel?.setDelegate(nil)
+        channel?.close()
+        channel = nil
+        tryNextChannel()
+    }
+
+    private func armHandshakeTimer() {
+        handshakeTimer?.invalidate()
+        handshakeTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
+            guard let self, self.status != .connected else { return }
+            self.abandonChannel("No answer on channel \(self.currentChannelID), trying the next one")
+        }
     }
 
     @objc func sdpQueryComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
-        tryNextService()
+        tryNextChannel()
     }
 
     // MARK: IOBluetoothRFCOMMChannelDelegate
@@ -101,23 +139,19 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     func rfcommChannelOpenComplete(_ rfcommChannel: IOBluetoothRFCOMMChannel!, status error: IOReturn) {
         guard rfcommChannel === channel else { return }
         if error != kIOReturnSuccess {
-            log(String(format: "Channel open error 0x%08X", error))
             channel = nil
-            tryNextService()
+            handshakeTimer?.invalidate()
+            log(String(format: "Channel open error 0x%08X", error))
+            tryNextChannel()
             return
         }
-        log("Channel open, saying hello")
+        // Some buds report "open" twice and drop anything written after the first report,
+        // so (re)start the conversation on every report until they answer.
+        guard status != .connected else { return }
+        log("Channel \(currentChannelID) open, saying hello")
+        driver.stop()
         driver.start()
-        handshakeTimer?.invalidate()
-        handshakeTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
-            guard let self, self.status != .connected else { return }
-            self.log("No answer on this channel, trying the next one")
-            self.driver.stop()
-            self.channel?.setDelegate(nil)
-            self.channel?.close()
-            self.channel = nil
-            self.tryNextService()
-        }
+        armHandshakeTimer()
     }
 
     func rfcommChannelData(_ rfcommChannel: IOBluetoothRFCOMMChannel!, data dataPointer: UnsafeMutableRawPointer!, length dataLength: Int) {
@@ -128,9 +162,15 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
 
     func rfcommChannelClosed(_ rfcommChannel: IOBluetoothRFCOMMChannel!) {
         guard rfcommChannel === channel else { return }
-        log("Channel closed")
         channel = nil
-        if status == .connected { status = .closed }
+        if status == .connected {
+            log("Channel closed")
+            status = .closed
+        } else {
+            handshakeTimer?.invalidate()
+            log("Channel \(currentChannelID) closed before answering")
+            tryNextChannel()
+        }
     }
 
     // MARK: BudsTransport
@@ -147,13 +187,31 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     func handshakeSucceeded() {
         handshakeTimer?.invalidate()
         status = .connected
-        log("Connected to \(driver.modelName)")
+        UserDefaults.standard.set(Int(currentChannelID), forKey: cacheKey)
+        log("Connected to \(driver.modelName) on channel \(currentChannelID)")
     }
 
     func log(_ message: String) {
-        logger.debug("\(message, privacy: .public)")
+        logger.notice("\(message, privacy: .public)")
+        LogFile.append(message)
         let stamp = Date.now.formatted(.dateTime.hour().minute().second())
         logLines.append("\(stamp)  \(message)")
         if logLines.count > 300 { logLines.removeFirst(logLines.count - 300) }
+    }
+}
+
+/// Plain-text log at ~/Library/Logs/BudsBar.log (trimmed to ~500 KB) so diagnostics survive restarts.
+enum LogFile {
+    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/BudsBar.log")
+    static func append(_ message: String) {
+        let line = "\(Date.now.ISO8601Format())  \(message)\n"
+        guard let data = line.data(using: .utf8) else { return }
+        if let h = try? FileHandle(forWritingTo: url) {
+            defer { try? h.close() }
+            if (try? h.seekToEnd()) ?? 0 > 500_000 { try? h.truncate(atOffset: 0) }
+            try? h.write(contentsOf: data)
+        } else {
+            try? data.write(to: url)
+        }
     }
 }

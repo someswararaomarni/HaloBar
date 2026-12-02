@@ -11,7 +11,7 @@ struct BudsBarApp: App {
         if Bundle.main.bundleIdentifier != nil {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
-        DispatchQueue.main.async { PreviewWindow.showIfRequested() }
+        DispatchQueue.main.async { PreviewWindow.showIfRequested(); Probe.runIfRequested(); ChannelProbe.runIfRequested() }
     }
 
     var body: some Scene {

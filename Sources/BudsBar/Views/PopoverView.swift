@@ -35,30 +35,31 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 10) {
             HeaderView(manager: manager)
 
-            if let session = manager.session {
+            if let session = manager.session, session.status != .closed {
                 switch session.status {
                 case .connected:
                     ConnectedView(session: session, tab: $tab)
-                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                        .transition(.opacity)
                 case .connecting:
-                    HeroView(session: session, spinning: false)
-                    StatusLine(text: "Connecting to controls…", busy: true)
+                    HeroView(driver: session.driver, address: session.address, state: session.driver.state, spinning: false) {
+                        StatusLine(text: "Connecting to controls…", busy: true)
+                    }
                 case .failed(let message):
-                    HeroView(session: session, spinning: false)
-                    Module {
-                        VStack(alignment: .leading, spacing: 6) {
+                    HeroView(driver: session.driver, address: session.address, state: nil, spinning: false, faded: true) {
+                        VStack(spacing: 6) {
                             Label("Couldn't reach the controls", systemImage: "exclamationmark.triangle.fill")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.orange)
-                            Text(message).font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text(message).font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                             Button("Try Again") { manager.retry() }.controlSize(.small)
                         }
+                        .padding(.horizontal, 12)
                     }
                 case .closed:
-                    DeviceListView(manager: manager)
+                    EmptyView()
                 }
             } else {
-                DeviceListView(manager: manager)
+                DisconnectedView(manager: manager)
             }
 
             FooterView()
@@ -138,33 +139,38 @@ struct HeaderView: View {
 
 // MARK: Hero (3D buds + battery)
 
-struct HeroView: View {
-    let session: BudsSession
+struct HeroView<Bottom: View>: View {
+    let driver: BudsDriver
+    let state: BudsState?
     let spinning: Bool
+    let faded: Bool
+    let bottom: Bottom
     @AppStorage private var finishRaw: String
 
-    init(session: BudsSession, spinning: Bool) {
-        self.session = session
+    init(driver: BudsDriver, address: String, state: BudsState?, spinning: Bool, faded: Bool = false,
+         @ViewBuilder bottom: () -> Bottom) {
+        self.driver = driver
+        self.state = state
         self.spinning = spinning
-        _finishRaw = AppStorage(wrappedValue: session.driver.defaultLook.finish.rawValue, "finish.\(session.address)")
+        self.faded = faded
+        self.bottom = bottom()
+        _finishRaw = AppStorage(wrappedValue: driver.defaultLook.finish.rawValue, "finish.\(address)")
     }
 
     var body: some View {
-        let state = session.driver.state
-        var look = session.driver.defaultLook
+        var look = driver.defaultLook
         look.finish = Finish(rawValue: finishRaw) ?? look.finish
         return VStack(spacing: 4) {
             BudsSceneView(look: look, spinning: spinning,
-                          leftDimmed: state.wearLeft == .inCase,
-                          rightDimmed: state.wearRight == .inCase,
-                          caseCharging: state.chargingCase)
+                          leftDimmed: state?.wearLeft == .inCase,
+                          rightDimmed: state?.wearRight == .inCase,
+                          caseCharging: state?.chargingCase ?? false)
                 .frame(height: 128)
+                .saturation(faded ? 0.2 : 1)
+                .opacity(faded ? 0.55 : 1)
                 .help("Drag to turn")
-            HStack(spacing: 0) {
-                BatteryLabel(title: "Left", level: state.batteryLeft, charging: state.chargingLeft, detail: state.wearLeft.label)
-                BatteryLabel(title: "Case", level: state.batteryCase, charging: state.chargingCase, detail: "")
-                BatteryLabel(title: "Right", level: state.batteryRight, charging: state.chargingRight, detail: state.wearRight.label)
-            }
+            bottom
+                .frame(minHeight: 50)
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
@@ -172,6 +178,79 @@ struct HeroView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(.quaternary.opacity(0.55))
         )
+        .animation(.snappy(duration: 0.25), value: faded)
+    }
+}
+
+extension HeroView where Bottom == BatteryRow {
+    /// Hero with the standard left / case / right battery row.
+    init(driver: BudsDriver, address: String, state: BudsState, spinning: Bool) {
+        self.init(driver: driver, address: address, state: state, spinning: spinning) { BatteryRow(state: state) }
+    }
+}
+
+struct BatteryRow: View {
+    let state: BudsState
+    var body: some View {
+        HStack(spacing: 0) {
+            BatteryLabel(title: "Left", level: state.batteryLeft, charging: state.chargingLeft, detail: state.wearLeft.label)
+            BatteryLabel(title: "Case", level: state.batteryCase, charging: state.chargingCase, detail: "")
+            BatteryLabel(title: "Right", level: state.batteryRight, charging: state.chargingRight, detail: state.wearRight.label)
+        }
+    }
+}
+
+// MARK: Disconnected
+
+struct DisconnectedView: View {
+    let manager: DeviceManager
+
+    var body: some View {
+        if let primary = manager.devices.first, let driver = DeviceManager.driver(for: primary.device) {
+            let busy = manager.connectingID == primary.id
+            VStack(spacing: 10) {
+                HeroView(driver: driver, address: primary.id, state: nil, spinning: false, faded: !busy) {
+                    VStack(spacing: 6) {
+                        if busy {
+                            Text("Connecting to this Mac…").font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
+                        Button {
+                            manager.connect(primary)
+                        } label: {
+                            HStack(spacing: 6) {
+                                if busy { ProgressView().controlSize(.small) }
+                                Text(busy ? "Connecting" : "Connect")
+                            }
+                            .frame(minWidth: 120)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(busy)
+                    }
+                }
+                let others = manager.devices.dropFirst()
+                if !others.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Other Devices").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 6)
+                        ForEach(Array(others)) { buds in
+                            DeviceRow(buds: buds, busy: manager.connectingID == buds.id) { manager.connect(buds) }
+                        }
+                    }
+                }
+            }
+        } else {
+            Module {
+                VStack(spacing: 6) {
+                    Image(systemName: "earbuds").font(.system(size: 28, weight: .light)).foregroundStyle(.secondary)
+                    Text("No supported earbuds paired").font(.system(size: 13, weight: .semibold))
+                    Text("Put your Galaxy Buds or Realme / OnePlus buds in pairing mode, then pair them in Bluetooth Settings.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Button("Open Bluetooth Settings") { openBluetoothSettings() }.controlSize(.small).padding(.top, 2)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+            }
+        }
     }
 }
 
@@ -187,7 +266,7 @@ struct ConnectedView: View {
         let caps = driver.capabilities
 
         VStack(spacing: 10) {
-            HeroView(session: session, spinning: true)
+            HeroView(driver: driver, address: session.address, state: state, spinning: true)
 
             if !caps.noiseModes.isEmpty {
                 Module(title: "Noise Control") {
@@ -254,34 +333,6 @@ struct StatusLine: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
-    }
-}
-
-// MARK: Not connected
-
-struct DeviceListView: View {
-    let manager: DeviceManager
-
-    var body: some View {
-        if manager.devices.isEmpty {
-            Module {
-                VStack(spacing: 6) {
-                    Image(systemName: "earbuds").font(.system(size: 28, weight: .light)).foregroundStyle(.secondary)
-                    Text("No supported earbuds paired").font(.system(size: 13, weight: .semibold))
-                    Text("Put your Galaxy Buds or Realme / OnePlus buds in pairing mode, then pair them in Bluetooth Settings.")
-                        .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Devices").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 6)
-                ForEach(manager.devices) { buds in
-                    DeviceRow(buds: buds, busy: manager.connectingID == buds.id) { manager.connect(buds) }
-                }
-            }
-        }
     }
 }
 

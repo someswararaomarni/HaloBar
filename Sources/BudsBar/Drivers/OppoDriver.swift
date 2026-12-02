@@ -54,6 +54,9 @@ final class OppoDriver: BudsDriver {
     }
 
     var family: BudsFamily { .oppo }
+    /// Realme Buds Air 8 exposes its control protocol on a service named "Realme Haydn";
+    /// other models in this family use HeyMelody-branded names.
+    var preferredServiceNames: [String] { ["Haydn", "Melody"] }
     var modelName: String { name }
 
     var serviceUUIDs: [[UInt8]] {
@@ -123,7 +126,9 @@ final class OppoDriver: BudsDriver {
                 if buffer.count >= 4 { buffer.removeFirst() ; continue }
                 break
             }
-            guard len >= 7 else { buffer.removeFirst(); continue }
+            guard len >= 7, len < 4096 else { buffer.removeFirst(); continue }
+            // The two bytes after the length are a small flags field (0, 4 or 8 seen); anything else is noise.
+            if buffer.count >= idx + 2, buffer[idx + 1] != 0 || buffer[idx] > 0x10 { buffer.removeFirst(); continue }
             guard buffer.count >= idx + len else { break }
             let body = Array(buffer[idx..<(idx + len)])
             buffer.removeFirst(idx + len)
@@ -166,6 +171,7 @@ final class OppoDriver: BudsDriver {
         enqueue(.batteryReq)
         enqueue(.miscConfigReq, [3, Misc.gameMode.rawValue, Misc.multipoint.rawValue, Misc.hiRes.rawValue])
         enqueue(.ancConfigReq, [0x01, 0x01])
+        enqueue(.earbudsStatusReq)
         enqueue(.touchConfigReq, [0x02, 0x03, 0x01])
         // Ask to be told about battery, wear status, ANC, game mode and multipoint changes.
         enqueue(.subscriptionSet, [0x09, 0x01, 0x02, 0x03, 0x05, 0x06])
@@ -225,11 +231,14 @@ final class OppoDriver: BudsDriver {
                 }
                 i += 4
             }
+        case Cmd.earbudsStatusReq.rawValue | 0x8000 where p.first == 0:
+            parseWear(p)
         case Cmd.firmwareReq.rawValue | 0x8000 where p.count > 1:
             parseFirmware(Array(p.dropFirst()))
         case Cmd.subscriptionPush.rawValue where !p.isEmpty:
             switch p[0] {
             case 0x01: parseBattery(p)
+            case 0x02: parseWear(p)
             case 0x03 where p.count >= 3: parseAnc(type: p[1], value: p[p.count - 1])
             case 0x05 where p.count >= 2: state.gameMode = p[1] == 1
             default: break
@@ -251,6 +260,16 @@ final class OppoDriver: BudsDriver {
             case 3 where level > 0: state.batteryCase = level; state.chargingCase = charging
             default: break
             }
+            i += 2
+        }
+    }
+
+    /// [status/type, count, (index, value)...]: index 1 = left, 2 = right; value 0 in case, 1 out of ear, 3 in ear.
+    private func parseWear(_ p: [UInt8]) {
+        var i = 2
+        while i + 1 < p.count {
+            let w: WearState = switch p[i + 1] { case 0: .inCase; case 1: .outOfEar; case 3: .wearing; default: .unknown }
+            if p[i] == 1 { state.wearLeft = w } else if p[i] == 2 { state.wearRight = w }
             i += 2
         }
     }
@@ -282,7 +301,7 @@ final class OppoDriver: BudsDriver {
         var versions: [String] = []
         var i = 0
         while i + 2 < parts.count {
-            if parts[i + 1] == "2" { versions.append(parts[i + 2]) }
+            if parts[i + 1] == "2", parts[i + 2].contains("."), !versions.contains(parts[i + 2]) { versions.append(parts[i + 2]) }
             i += 3
         }
         state.firmware = versions.isEmpty ? text.trimmingCharacters(in: .controlCharacters) : versions.joined(separator: " / ")

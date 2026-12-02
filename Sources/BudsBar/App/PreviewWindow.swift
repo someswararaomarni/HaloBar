@@ -35,9 +35,9 @@ enum PreviewWindow {
 
         let device = IOBluetoothDevice(addressString: "12-34-56-78-9A-BC")!
         let session = BudsSession(device: device, driver: driver)
-        session.status = .connected
+        session.status = args.contains("connecting") ? .connecting : .connected
         let manager = DeviceManager.shared
-        manager.session = session
+        manager.session = args.contains("disconnected") ? nil : session
 
         let host = NSHostingView(rootView: PopoverView(manager: manager).background(.regularMaterial))
         let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 372, height: 700),

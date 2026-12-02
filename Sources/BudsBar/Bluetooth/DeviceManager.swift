@@ -36,7 +36,8 @@ final class DeviceManager: NSObject {
         refresh()
         connectNote = IOBluetoothDevice.register(forConnectNotifications: self,
                                                  selector: #selector(deviceConnected(_:device:)))
-        if let connected = devices.first(where: \.isConnected) {
+        let previewing = CommandLine.arguments.contains("--preview")
+        if !previewing, let connected = devices.first(where: \.isConnected) {
             watchDisconnect(connected.device)
             startSession(connected.device)
         }
@@ -113,7 +114,7 @@ final class DeviceManager: NSObject {
     }
 
     @objc private func deviceConnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        guard Self.driver(for: device) != nil else { return }
+        guard Self.driver(for: device) != nil, !CommandLine.arguments.contains("--preview") else { return }
         watchDisconnect(device)
         refresh()
         // Give macOS a moment to bring up the audio profiles before opening the control channel.

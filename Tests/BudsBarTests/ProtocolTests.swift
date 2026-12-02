@@ -59,3 +59,42 @@ import Testing
         #expect(SamsungDriver.Model.detect("Galaxy Buds2 Pro") == .buds2Pro)
     }
 }
+
+/// Bytes captured from a real realme Buds Air8 (fw 1.1.0.104) on its "Realme Haydn" RFCOMM channel,
+/// including the unrelated 0x03-prefixed packets it sends first.
+@Suite struct RealmeAir8CaptureTests {
+    static func hex(_ s: String) -> [UInt8] { s.split(separator: " ").compactMap { UInt8($0, radix: 16) } }
+
+    static let capture = hex("""
+    03 01 00 03 1C 2C E3 03 02 00 06 6A F5 65 03 A7 EE 03 03 00 03 64 64 FF \
+    AA 0F 00 00 06 81 00 08 00 00 03 01 64 02 64 03 00 \
+    AA 0F 00 00 04 02 0B 08 00 02 03 01 03 02 03 03 04 \
+    AA 12 00 00 0E 05 0C 0B 00 02 01 A6 13 00 00 02 E6 12 00 00 \
+    AA 74 00 00 05 81 01 6D 00 00 09 31 2C 31 2C 31 31 31 2C 31 2C 32 2C 31 2E 31 2E 30 2E 31 30 34 2C 31 2C 33 2C 31 2E 31 2E 30 2E 31 30 34 2C 32 2C 31 2C 31 31 31 2C 32 2C 32 2C 31 2E 31 2E 30 2E 31 30 34 2C 32 2C 33 2C 31 2E 31 2E 30 2E 31 30 34 2C 33 2C 31 2C 31 31 31 2C 33 2C 32 2C 37 37 31 37 35 32 31 39 35 2C 33 2C 33 2C 37 37 31 37 35 32 31 39 35 \
+    AA 0B 00 00 0C 81 02 04 00 00 01 01 01 \
+    AA 31 00 00 08 81 03 2A 00 00 0A 01 01 01 00 01 01 02 01 01 01 03 06 01 01 04 08 01 01 06 00 02 01 01 00 02 01 02 01 02 01 03 06 02 01 04 08 02 01 06 00 \
+    AA 0F 00 00 0D 81 04 08 00 00 03 06 00 11 01 18 00 \
+    AA 0F 00 00 09 81 05 08 00 00 03 01 03 02 03 03 04
+    """)
+
+    @Test func parsesEverythingFromRealDevice() {
+        let d = OppoDriver(name: "realme Buds Air8")
+        // Feed in small chunks, as RFCOMM delivers them.
+        var i = 0
+        while i < Self.capture.count {
+            let end = min(i + 23, Self.capture.count)
+            d.receive(Array(Self.capture[i..<end]))
+            i = end
+        }
+        let s = d.state
+        #expect(s.batteryLeft == 100 && s.batteryRight == 100)
+        #expect(s.batteryCase == nil)
+        #expect(s.wearLeft == .wearing && s.wearRight == .wearing)
+        #expect(s.noiseMode == .off)
+        #expect(s.firmware == "1.1.0.104")
+        #expect(s.multipoint == true && s.gameMode == false && s.hiResAudio == false)
+        #expect(s.gestureActions[GestureKey(side: .left, gesture: .doubleTap)] == 0x01)
+        #expect(s.gestureActions[GestureKey(side: .right, gesture: .tripleTap)] == 0x06)
+        #expect(s.gestureActions[GestureKey(side: .left, gesture: .hold)] == 0x08)
+    }
+}
