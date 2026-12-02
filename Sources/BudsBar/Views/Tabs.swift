@@ -137,8 +137,13 @@ struct GesturePicker: View {
         let actions = driver.capabilities.gestureActions
         Picker("", selection: Binding(get: { driver.state.gestureActions[key] ?? -1 },
                                       set: { driver.setGesture(key, action: $0) })) {
-            if driver.state.gestureActions[key] == nil { Text("—").tag(-1) }
+            let current = driver.state.gestureActions[key]
+            if current == nil { Text("—").tag(-1) }
             ForEach(actions) { Text($0.title).tag($0.id) }
+            // The buds may report an action this app doesn't name yet; show it rather than a blank picker.
+            if let current, !actions.contains(where: { $0.id == current }) {
+                Text("Other (\(current))").tag(current)
+            }
         }
         .labelsHidden()
         .pickerStyle(.menu)

@@ -53,7 +53,7 @@ extension SamsungDriver {
     var defaultLook: BudsLook {
         switch model {
         case .buds3Pro, .buds4Pro: BudsLook(bud: .blade, caseShape: .clearLid, lightStrip: true, finish: .silver)
-        case .buds3, .buds4: BudsLook(bud: .blade, caseShape: .clearLid, finish: .white)
+        case .buds3, .buds4, .buds3FE: BudsLook(bud: .blade, caseShape: .clearLid, finish: .white)
         case .buds2Pro: BudsLook(bud: .bean, caseShape: .roundedSquare, finish: .graphite)
         case .buds2, .budsFE: BudsLook(bud: .bean, caseShape: .roundedSquare, finish: .graphite)
         }

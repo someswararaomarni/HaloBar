@@ -66,31 +66,39 @@ final class OppoDriver: BudsDriver {
         return [UUIDBytes.serialPort, vendor]
     }
 
+    /// Built from what the buds report when asked, so cheaper models (no ANC, no multipoint, fewer gestures)
+    /// only show what they actually have. Nothing is shown for a feature until the buds confirm it.
     var capabilities: Capabilities {
+        let r = state.reportedFeatures
         var c = Capabilities()
-        c.noiseModes = [.off, .anc, .ambient, .adaptive]
-        c.ancLevels = [
-            Choice(id: Int(AncValue.low.rawValue), title: "Mild"),
-            Choice(id: Int(AncValue.normal.rawValue), title: "Moderate"),
-            Choice(id: Int(AncValue.high.rawValue), title: "Max"),
-        ]
-        c.gestures = [.doubleTap, .tripleTap, .hold]
+        if r.contains(.anc) {
+            c.noiseModes = [.off, .anc, .ambient]
+            if r.contains(.ancLevels) {
+                c.noiseModes.append(.adaptive)
+                c.ancLevels = [
+                    Choice(id: Int(AncValue.low.rawValue), title: "Mild"),
+                    Choice(id: Int(AncValue.normal.rawValue), title: "Moderate"),
+                    Choice(id: Int(AncValue.high.rawValue), title: "Max"),
+                ]
+            }
+        }
+        c.gestures = Gesture.allCases.filter { r.contains(.gesture($0)) }
         c.gestureActions = [
             Choice(id: 0x00, title: "None"),
             Choice(id: 0x01, title: "Play / Pause"),
             Choice(id: brand == .realme ? 0x04 : 0x03, title: "Voice assistant"),
             Choice(id: 0x05, title: "Previous track"),
             Choice(id: 0x06, title: "Next track"),
-            Choice(id: 0x08, title: "Noise control"),
             Choice(id: 0x0B, title: "Volume up"),
             Choice(id: 0x0C, title: "Volume down"),
-            Choice(id: 0x11, title: "Game mode"),
         ]
+        if r.contains(.anc) { c.gestureActions.append(Choice(id: 0x08, title: "Noise control")) }
+        if r.contains(.gameMode) { c.gestureActions.append(Choice(id: 0x11, title: "Game mode")) }
         c.findBuds = true
-        c.gameMode = true
-        c.hiResAudio = true
-        c.multipoint = true
-        c.linkedDevices = true
+        c.gameMode = r.contains(.gameMode)
+        c.hiResAudio = r.contains(.hiRes)
+        c.multipoint = r.contains(.multipoint)
+        c.linkedDevices = r.contains(.linkedDevices)
         return c
     }
 
@@ -173,6 +181,7 @@ final class OppoDriver: BudsDriver {
         enqueue(.batteryReq)
         enqueue(.miscConfigReq, [3, Misc.gameMode.rawValue, Misc.multipoint.rawValue, Misc.hiRes.rawValue])
         enqueue(.ancConfigReq, [0x01, 0x01])
+        enqueue(.ancConfigReq, [0x04, 0x01])
         enqueue(.earbudsStatusReq)
         enqueue(.multipointDevicesReq)
         enqueue(.touchConfigReq, [0x02, 0x03, 0x01])
@@ -218,10 +227,18 @@ final class OppoDriver: BudsDriver {
         case Cmd.batteryReq.rawValue | 0x8000 where p.first == 0:
             parseBattery(p)
         case Cmd.ancConfigReq.rawValue | 0x8000 where p.count >= 3 && p[0] == 0:
+            if p[1] == 0x01 { state.reportedFeatures.insert(.anc) }
+            if p[1] == 0x04 { state.reportedFeatures.insert(.ancLevels) }
             parseAnc(type: p[1], value: p[p.count - 1])
         case Cmd.miscConfigReq.rawValue | 0x8000 where p.count >= 2 && p[0] == 0:
             var i = 2
             while i + 1 < p.count {
+                switch Misc(rawValue: p[i]) {
+                case .gameMode: state.reportedFeatures.insert(.gameMode)
+                case .multipoint: state.reportedFeatures.insert(.multipoint)
+                case .hiRes: state.reportedFeatures.insert(.hiRes)
+                case nil: break
+                }
                 applyMisc(type: p[i], on: p[i + 1] == 1)
                 i += 2
             }
@@ -231,14 +248,17 @@ final class OppoDriver: BudsDriver {
                 let side: Side? = p[i] == 1 ? .left : p[i] == 2 ? .right : nil
                 let type = Int(p[i + 1]) | Int(p[i + 2]) << 8
                 if let side, let g = Gesture(rawValue: type) {
+                    state.reportedFeatures.insert(.gesture(g))
                     state.gestureActions[GestureKey(side: side, gesture: g)] = Int(p[i + 3])
                 }
                 i += 4
             }
         case Cmd.earbudsStatusReq.rawValue | 0x8000 where p.first == 0:
+            state.reportedFeatures.insert(.wearStatus)
             parseWear(p)
         case Cmd.multipointDevicesReq.rawValue | 0x8000 where p.first == 0:
             state.linkedDevices = Self.parseLinkedDevices(p)
+            if !state.linkedDevices.isEmpty { state.reportedFeatures.insert(.linkedDevices) }
         case Cmd.firmwareReq.rawValue | 0x8000 where p.count > 1:
             parseFirmware(Array(p.dropFirst()))
         case Cmd.subscriptionPush.rawValue where !p.isEmpty:

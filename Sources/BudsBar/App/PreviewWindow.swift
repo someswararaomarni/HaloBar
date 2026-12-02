@@ -17,7 +17,16 @@ enum PreviewWindow {
         let tab = args.count > i + 2 ? Tab(rawValue: args[i + 2].capitalized) : nil
         if let tab { UserDefaults.standard.set(tab.rawValue, forKey: "tab") }
 
-        let driver: BudsDriver = realme ? OppoDriver(name: "realme Buds Air8") : SamsungDriver(model: .buds4Pro)
+        // --model "<name>" previews any model, e.g. --model "realme Buds T110" or --model "Galaxy Buds FE".
+        let modelName = args.firstIndex(of: "--model").flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
+        let driver: BudsDriver
+        if let modelName, let m = SamsungDriver.Model.detect(modelName) {
+            driver = SamsungDriver(model: m)
+        } else if let modelName, OppoDriver.matches(modelName) {
+            driver = OppoDriver(name: modelName)
+        } else {
+            driver = realme ? OppoDriver(name: "realme Buds Air8") : SamsungDriver(model: .buds4Pro)
+        }
         let s = driver.state
         s.batteryLeft = 86; s.batteryRight = 81; s.batteryCase = 54
         s.chargingCase = true
@@ -29,7 +38,15 @@ enum PreviewWindow {
         s.sidetone = false; s.seamlessConnection = true; s.outsideDoubleTap = true
         s.hiResAudio = true; s.multipoint = true; s.touchLocked = false
         s.firmware = realme ? "1.1.0.104" : nil
-        if realme {
+        if driver is OppoDriver {
+            // A budget model reports only touch controls and game mode; the Air8 reports everything.
+            let basic = args.contains("basic")
+            s.reportedFeatures = basic
+                ? [.gameMode, .wearStatus, .gesture(.doubleTap), .gesture(.tripleTap)]
+                : [.anc, .ancLevels, .gameMode, .hiRes, .multipoint, .linkedDevices, .wearStatus,
+                   .gesture(.doubleTap), .gesture(.tripleTap), .gesture(.hold)]
+        }
+        if realme && !args.contains("basic") {
             LinkedDevice.thisMacAddress = "68:CA:C4:A9:F2:F0"
             s.linkedDevices = [
                 LinkedDevice(address: "48:EF:1C:55:24:11", name: "Galaxy S24 Ultra", connected: true, active: false),
@@ -38,7 +55,7 @@ enum PreviewWindow {
             ]
         }
         for side in Side.allCases {
-            s.gestureActions[GestureKey(side: side, gesture: .hold)] = realme ? 0x08 : 2
+            s.gestureActions[GestureKey(side: side, gesture: .hold)] = driver is OppoDriver ? 0x08 : 2
             s.gestureActions[GestureKey(side: side, gesture: .doubleTap)] = 0x01
             s.gestureActions[GestureKey(side: side, gesture: .tripleTap)] = side == .left ? 0x05 : 0x06
         }

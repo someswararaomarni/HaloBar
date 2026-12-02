@@ -10,6 +10,7 @@ final class SamsungDriver: BudsDriver {
         case buds2Pro = "Galaxy Buds2 Pro"
         case budsFE = "Galaxy Buds FE"
         case buds3 = "Galaxy Buds3"
+        case buds3FE = "Galaxy Buds3 FE"
         case buds3Pro = "Galaxy Buds3 Pro"
         case buds4 = "Galaxy Buds4"
         case buds4Pro = "Galaxy Buds4 Pro"
@@ -20,6 +21,7 @@ final class SamsungDriver: BudsDriver {
             if n.contains("buds4pro") { return .buds4Pro }
             if n.contains("buds4") { return .buds4 }
             if n.contains("buds3pro") { return .buds3Pro }
+            if n.contains("buds3fe") { return .buds3FE }
             if n.contains("buds3") { return .buds3 }
             if n.contains("buds2pro") { return .buds2Pro }
             if n.contains("budsfe") { return .budsFE }
@@ -69,14 +71,27 @@ final class SamsungDriver: BudsDriver {
         [UUIDBytes.from("2e73a4ad-332d-41fc-90e2-16bef06523f2"), UUIDBytes.serialPort]
     }
 
+    /// Per-model feature table, taken from GalaxyBudsClient's device specifications
+    /// (Model/Specifications/*DeviceSpec.cs). Models are listed explicitly so nothing is shown that the buds lack.
     var capabilities: Capabilities {
+        let m = model
         var c = Capabilities()
+
+        // Noise control: every supported model has Off / ANC / Ambient; only the Buds4 generation adds Adaptive.
         c.noiseModes = [.off, .anc, .ambient]
-        if [.buds3Pro, .buds4, .buds4Pro].contains(model) { c.noiseModes.append(.adaptive) }
-        if model.isPro {
+        if m == .buds4 || m == .buds4Pro { c.noiseModes.append(.adaptive) }
+        // ANC strength (AncNoiseReductionLevels): FE models only.
+        if m == .budsFE || m == .buds3FE {
             c.ancLevels = [Choice(id: 0, title: "Low"), Choice(id: 1, title: "High")]
         }
-        c.ambientVolumeMax = model.isPro ? 2 : 4
+        // Ambient volume slider (AmbientSoundVolume): Buds2, Buds3, Buds4 (max 2) and Buds4 Pro (max 4).
+        switch m {
+        case .buds2, .buds3, .buds4: c.ambientVolumeMax = 2
+        case .buds4Pro: c.ambientVolumeMax = 4
+        default: c.ambientVolumeMax = 0
+        }
+
+        // Equalizer presets: every model.
         c.eqPresets = [
             Choice(id: 0, title: "Normal", symbol: "slider.horizontal.3"),
             Choice(id: 1, title: "Bass Boost", symbol: "speaker.wave.3"),
@@ -85,6 +100,8 @@ final class SamsungDriver: BudsDriver {
             Choice(id: 4, title: "Clear", symbol: "drop"),
             Choice(id: 5, title: "Treble Boost", symbol: "arrow.up.right"),
         ]
+
+        // Touch & hold action (StandardTouchMap): every model.
         c.gestures = [.hold]
         c.gestureActions = [
             Choice(id: 1, title: "Voice assistant"),
@@ -92,14 +109,20 @@ final class SamsungDriver: BudsDriver {
             Choice(id: 3, title: "Volume"),
             Choice(id: 4, title: "Spotify"),
         ]
-        c.touchLock = true
-        c.findBuds = true
-        c.muteWhileFinding = true
-        c.gameMode = true
-        c.detectConversations = model.isPro
+        // Touch lock (TouchpadLock): not on the Buds4 generation.
+        c.touchLock = !(m == .buds4 || m == .buds4Pro)
+        // Double-tap earbud edge for volume (DoubleTapVolume): all but Buds4 Pro.
+        c.outsideDoubleTap = m != .buds4Pro
+
+        // Low-latency game mode (AdjustSoundSync): not on the FE models.
+        c.gameMode = !(m == .budsFE || m == .buds3FE)
+        // Voice detect (DetectConversations): Pro models only.
+        c.detectConversations = m == .buds2Pro || m == .buds3Pro || m == .buds4Pro
+        // Ambient sound during calls (AmbientSidetone), seamless switching, find my earbuds: every model.
         c.sidetone = true
         c.seamlessConnection = true
-        c.outsideDoubleTap = true
+        c.findBuds = true
+        c.muteWhileFinding = true
         return c
     }
 
@@ -283,13 +306,8 @@ final class SamsungDriver: BudsDriver {
     func setTouchLock(_ locked: Bool) {
         state.touchLocked = locked
         let unlocked: UInt8 = locked ? 0 : 1
-        if model.isGen4 {
-            send(.lockTouchpad, [0x00, unlocked, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
-        } else if model == .buds3Pro || model == .buds3 {
-            send(.lockTouchpad, [unlocked, 1, 1, 1, 1, 1, 1])
-        } else {
-            send(.lockTouchpad, [locked ? 1 : 0])
-        }
+        // Every model with touch lock has AdvancedTouchLock: [!lockAll, tap, double, triple, hold, double-on-call, hold-on-call].
+        send(.lockTouchpad, [unlocked, 1, 1, 1, 1, 1, 1])
     }
 
     func setFindBuds(_ on: Bool) {

@@ -74,7 +74,8 @@ import Testing
     AA 0B 00 00 0C 81 02 04 00 00 01 01 01 \
     AA 31 00 00 08 81 03 2A 00 00 0A 01 01 01 00 01 01 02 01 01 01 03 06 01 01 04 08 01 01 06 00 02 01 01 00 02 01 02 01 02 01 03 06 02 01 04 08 02 01 06 00 \
     AA 0F 00 00 0D 81 04 08 00 00 03 06 00 11 01 18 00 \
-    AA 0F 00 00 09 81 05 08 00 00 03 01 03 02 03 03 04
+    AA 0F 00 00 09 81 05 08 00 00 03 01 03 02 03 03 04 \
+    AA 0B 00 00 0C 81 08 04 00 00 04 01 10
     """)
 
     @Test func parsesEverythingFromRealDevice() {
@@ -96,6 +97,20 @@ import Testing
         #expect(s.gestureActions[GestureKey(side: .left, gesture: .doubleTap)] == 0x01)
         #expect(s.gestureActions[GestureKey(side: .right, gesture: .tripleTap)] == 0x06)
         #expect(s.gestureActions[GestureKey(side: .left, gesture: .hold)] == 0x08)
+
+        // Everything the Air8 reported becomes visible; nothing else.
+        let c = d.capabilities
+        #expect(c.noiseModes == [.off, .anc, .ambient, .adaptive])
+        #expect(c.ancLevels.count == 3)
+        #expect(c.gestures == [.doubleTap, .tripleTap, .hold])
+        #expect(c.gameMode && c.hiResAudio && c.multipoint)
+        #expect(!c.linkedDevices)   // the multipoint list wasn't part of this capture
+    }
+
+    @Test func showsNothingBeforeTheBudsReport() {
+        let c = OppoDriver(name: "realme Buds T110").capabilities
+        #expect(c.noiseModes.isEmpty && c.gestures.isEmpty && !c.gameMode && !c.multipoint && !c.hiResAudio)
+        #expect(c.findBuds)
     }
 }
 
@@ -113,5 +128,46 @@ import Testing
         #expect(list[1].name == "SomeswaraRao का MacBook Air" && list[1].connected && list[1].active)
         #expect(list[1].address == "68:CA:C4:A9:F2:F0")
         #expect(list[2].name == "OnePlus Nord 2T 5G" && !list[2].connected)
+    }
+}
+
+@Suite struct ModelDetectionTests {
+    @Test func samsungSupportedModels() {
+        let cases: [(String, SamsungDriver.Model?)] = [
+            ("Galaxy Buds2", .buds2), ("Galaxy Buds2 Pro", .buds2Pro), ("Galaxy Buds FE", .budsFE),
+            ("Galaxy Buds3", .buds3), ("Galaxy Buds3 Pro", .buds3Pro), ("Galaxy Buds4", .buds4),
+            ("Galaxy Buds4 Pro (4A2F)", .buds4Pro),
+            // Older generations use a different (legacy) protocol and are not supported yet.
+            ("Galaxy Buds", nil), ("Galaxy Buds+", nil), ("Galaxy Buds Live", nil), ("Galaxy Buds Pro", nil),
+        ]
+        for (name, expected) in cases { #expect(SamsungDriver.Model.detect(name) == expected, "\(name)") }
+    }
+
+    @Test func oppoFamilyNames() {
+        for name in ["realme Buds Air8", "realme Buds T300", "realme Buds Air 7 Pro", "OnePlus Buds 3",
+                     "OnePlus Nord Buds 2", "OnePlus Buds Pro 2", "OPPO Enco Air3", "OPPO Enco X2"] {
+            #expect(OppoDriver.matches(name), "\(name)")
+            #expect(SamsungDriver.Model.detect(name) == nil, "\(name)")
+        }
+        #expect(OppoDriver(name: "OnePlus Buds 3").brand == .oneplus)
+        #expect(ThemeBrand.of(family: .oppo, name: "OnePlus Buds 3") == .oneplus)
+        #expect(ThemeBrand.of(family: .oppo, name: "realme Buds Air8") == .realme)
+    }
+}
+
+@Suite struct SamsungFeatureTableTests {
+    @Test func perModelFeaturesMatchSpecs() {
+        func caps(_ m: SamsungDriver.Model) -> Capabilities { SamsungDriver(model: m).capabilities }
+        #expect(caps(.buds4Pro).noiseModes.contains(.adaptive))
+        #expect(caps(.buds4).noiseModes.contains(.adaptive))
+        #expect(!caps(.buds3Pro).noiseModes.contains(.adaptive))
+        #expect(caps(.budsFE).ancLevels.count == 2 && caps(.buds3FE).ancLevels.count == 2)
+        #expect(caps(.buds3Pro).ancLevels.isEmpty)
+        #expect(!caps(.buds4).touchLock && !caps(.buds4Pro).touchLock && caps(.buds3Pro).touchLock)
+        #expect(!caps(.buds4Pro).outsideDoubleTap && caps(.buds4).outsideDoubleTap)
+        #expect(!caps(.budsFE).gameMode && caps(.buds2).gameMode)
+        #expect(caps(.buds2Pro).detectConversations && !caps(.buds3).detectConversations)
+        #expect(caps(.buds4Pro).ambientVolumeMax == 4 && caps(.buds2).ambientVolumeMax == 2 && caps(.buds3Pro).ambientVolumeMax == 0)
+        #expect(SamsungDriver.Model.detect("Galaxy Buds3 FE") == .buds3FE)
     }
 }

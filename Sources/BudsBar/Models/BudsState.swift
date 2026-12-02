@@ -76,6 +76,11 @@ struct GestureKey: Hashable {
     let gesture: Gesture
 }
 
+enum ReportedFeature: Hashable {
+    case anc, ancLevels, gameMode, hiRes, multipoint, linkedDevices, wearStatus
+    case gesture(Gesture)
+}
+
 /// A phone/computer the buds remember (multipoint list reported by Realme / OnePlus buds).
 struct LinkedDevice: Identifiable, Equatable {
     let address: String      // "AA:BB:CC:DD:EE:FF"
@@ -143,6 +148,8 @@ final class BudsState {
 
     var firmware: String?
     var linkedDevices: [LinkedDevice] = []
+    /// Features the buds confirmed by answering a query (Realme / OnePlus / OPPO report their own feature set).
+    var reportedFeatures: Set<ReportedFeature> = []
 
     /// Lowest earbud battery, used for the menu bar label and low-battery alerts.
     var lowestBudBattery: Int? {
