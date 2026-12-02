@@ -7,7 +7,7 @@ cask "budsbar" do
   desc "Menu bar controls for Samsung Galaxy Buds and Realme/OnePlus earbuds"
   homepage "https://github.com/__REPO__"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "BudsBar.app"
 
