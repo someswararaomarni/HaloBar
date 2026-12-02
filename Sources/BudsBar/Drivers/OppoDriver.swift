@@ -40,6 +40,7 @@ final class OppoDriver: BudsDriver {
     private var inFlight: UInt16?
     private var timeout: Timer?
     private var handshakeDone = false
+    private var pollTimer: Timer?
 
     init(name: String) {
         self.name = name
@@ -169,9 +170,20 @@ final class OppoDriver: BudsDriver {
         // Ask to be told about battery, wear status, ANC, game mode and multipoint changes.
         enqueue(.subscriptionSet, [0x09, 0x01, 0x02, 0x03, 0x05, 0x06])
         enqueue(.firmwareReq)
+        pollTimer?.invalidate()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            self?.enqueue(.batteryReq)
+        }
+    }
+
+    func refresh() {
+        guard queue.isEmpty, inFlight == nil else { return }
+        enqueue(.batteryReq)
+        enqueue(.ancConfigReq, [0x01, 0x01])
     }
 
     func stop() {
+        pollTimer?.invalidate()
         timeout?.invalidate()
         queue.removeAll()
         inFlight = nil

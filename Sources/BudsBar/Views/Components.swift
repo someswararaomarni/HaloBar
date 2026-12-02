@@ -1,189 +1,135 @@
 import SwiftUI
 
-extension Color {
-    static let budsAccent = Color(red: 0.36, green: 0.42, blue: 1.0)
-    static let budsAccent2 = Color(red: 0.62, green: 0.36, blue: 0.98)
+/// Hover tracking without `@State` (the Command Line Tools toolchain lacks the SwiftUI macro plugin).
+final class HoverState: ObservableObject {
+    @Published var on = false
 }
 
-extension LinearGradient {
-    static let buds = LinearGradient(colors: [.budsAccent, .budsAccent2],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing)
-}
-
-/// Rounded, softly tinted container used for every section.
-struct Card<Content: View>: View {
+/// A Control Center–style module: translucent rounded platter with an optional title.
+struct Module<Content: View>: View {
     var title: String? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             if let title {
-                Text(title.uppercased())
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(.secondary)
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.85))
             }
             content
         }
-        .padding(12)
+        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.primary.opacity(0.045))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(.quaternary.opacity(0.55))
         )
     }
 }
 
-struct BatteryRing: View {
-    let label: String
-    let symbol: String
-    let level: Int?
-    let charging: Bool
-    let detail: String
-
-    private var color: Color {
-        guard let level else { return .secondary }
-        if charging { return .green }
-        return level <= 15 ? .red : level <= 30 ? .orange : .green
-    }
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle().stroke(Color.primary.opacity(0.08), lineWidth: 5)
-                Circle()
-                    .trim(from: 0, to: CGFloat(level ?? 0) / 100)
-                    .stroke(color.gradient, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.5), value: level)
-                VStack(spacing: 0) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    HStack(spacing: 1) {
-                        if charging {
-                            Image(systemName: "bolt.fill").font(.system(size: 8)).foregroundStyle(.green)
-                        }
-                        Text(level.map { "\($0)%" } ?? "—")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                    }
-                }
-            }
-            .frame(width: 62, height: 62)
-            VStack(spacing: 1) {
-                Text(label).font(.system(size: 11, weight: .medium))
-                Text(detail.isEmpty ? " " : detail)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity)
+/// Small press-down feedback used on every custom button so taps feel immediate.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.snappy(duration: 0.12), value: configuration.isPressed)
     }
 }
 
-/// Big icon tile used for noise-control modes.
-struct ModeTile: View {
+/// Circular option like the macOS AirPods noise-control picker in Control Center.
+struct CircleOption: View {
     let title: String
     let symbol: String
     let selected: Bool
     let action: () -> Void
+    @StateObject private var hover = HoverState()
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(height: 20)
+            VStack(spacing: 5) {
+                ZStack {
+                    Circle()
+                        .fill(selected ? AnyShapeStyle(Color.accentColor)
+                                       : AnyShapeStyle(Color.primary.opacity(hover.on ? 0.16 : 0.1)))
+                    Image(systemName: symbol)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(selected ? Color.white : Color.primary)
+                        .symbolEffect(.bounce, value: selected)
+                }
+                .frame(width: 34, height: 34)
                 Text(title)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 10))
+                    .foregroundStyle(selected ? .primary : .secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(selected ? AnyShapeStyle(LinearGradient.buds)
-                                   : AnyShapeStyle(Color.primary.opacity(0.055)))
-            )
-            .shadow(color: selected ? Color.budsAccent.opacity(0.35) : .clear, radius: 6, y: 2)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .animation(.spring(duration: 0.25), value: selected)
+        .buttonStyle(PressableStyle())
+        .onHover { hover.on = $0 }
+        .animation(.snappy(duration: 0.2), value: selected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
-/// Small rounded chip for presets.
-struct Chip: View {
+/// NSMenu-style row: checkmark column, title, optional trailing text, accent highlight on hover.
+struct MenuRow: View {
     let title: String
     var symbol: String? = nil
-    let selected: Bool
+    var checked = false
+    var trailing: String? = nil
     let action: () -> Void
+    @StateObject private var hover = HoverState()
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 10)) }
-                Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .opacity(checked ? 1 : 0)
+                    .frame(width: 12)
+                if let symbol {
+                    Image(systemName: symbol).font(.system(size: 12)).frame(width: 16)
+                }
+                Text(title).font(.system(size: 13))
+                Spacer()
+                if let trailing {
+                    Text(trailing).font(.system(size: 12)).foregroundStyle(hover.on ? Color.white.opacity(0.8) : Color.secondary)
+                }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity)
-            .foregroundStyle(selected ? Color.white : Color.primary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .foregroundStyle(hover.on ? Color.white : Color.primary)
             .background(
-                Capsule().fill(selected ? AnyShapeStyle(LinearGradient.buds)
-                                        : AnyShapeStyle(Color.primary.opacity(0.06)))
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(hover.on ? Color.accentColor : Color.clear)
             )
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hover.on = $0 }
     }
 }
 
-struct SegmentedPills<T: Hashable>: View {
-    let options: [(T, String)]
-    let selection: T?
-    let onSelect: (T) -> Void
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(options, id: \.0) { value, title in
-                Chip(title: title, selected: selection == value) { onSelect(value) }
-            }
-        }
-    }
-}
-
-/// A labelled switch row with an optional caption.
-struct ToggleRow: View {
+/// Label + native switch, as in System Settings.
+struct SwitchRow: View {
     let title: String
     var caption: String? = nil
-    var symbol: String? = nil
     let isOn: Bool?
     let onChange: (Bool) -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color.budsAccent)
-                    .frame(width: 18)
-            }
+        HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 12))
+                Text(title).font(.system(size: 13))
                 if let caption {
-                    Text(caption).font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text(caption).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
-            Spacer()
+            Spacer(minLength: 8)
             Toggle("", isOn: Binding(get: { isOn ?? false }, set: onChange))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
@@ -202,6 +148,104 @@ struct InfoRow: View {
             Spacer()
             Text(value).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
         }
-        .font(.system(size: 11))
+        .font(.system(size: 12))
+    }
+}
+
+/// Battery readout styled like the macOS Bluetooth menu: glyph + percentage.
+struct BatteryLabel: View {
+    let title: String
+    let level: Int?
+    let charging: Bool
+    let detail: String
+
+    private var symbol: String {
+        if charging { return "battery.100percent.bolt" }
+        guard let level else { return "battery.0percent" }
+        switch level {
+        case 88...: return "battery.100percent"
+        case 63..<88: return "battery.75percent"
+        case 38..<63: return "battery.50percent"
+        case 13..<38: return "battery.25percent"
+        default: return "battery.0percent"
+        }
+    }
+
+    private var tint: Color {
+        guard let level, !charging else { return charging ? .green : .secondary }
+        return level <= 15 ? .red : .primary
+    }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(title).font(.system(size: 11)).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13))
+                    .foregroundStyle(tint, .primary.opacity(0.5))
+                    .contentTransition(.symbolEffect(.replace))
+                Text(level.map { "\($0)%" } ?? "—")
+                    .font(.system(size: 13, weight: .medium))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+            }
+            Text(detail.isEmpty ? " " : detail)
+                .font(.system(size: 10))
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.snappy, value: level)
+    }
+}
+
+/// Colour swatches for picking the earbuds' finish.
+struct FinishPicker: View {
+    let selection: Finish
+    let onSelect: (Finish) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Finish.allCases) { f in
+                Button { onSelect(f) } label: {
+                    Circle()
+                        .fill(f.swatch.gradient)
+                        .frame(width: 18, height: 18)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+                        .padding(2)
+                        .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: selection == f ? 2 : 0))
+                }
+                .buttonStyle(PressableStyle())
+                .help(f.title)
+            }
+        }
+    }
+}
+
+/// Compact selectable option for grids (EQ presets). Accent fill when selected, hover tint otherwise.
+struct OptionChip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .foregroundStyle(selected ? Color.white : Color.primary)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(selected ? AnyShapeStyle(Color.accentColor)
+                                       : AnyShapeStyle(Color.primary.opacity(hover.on ? 0.12 : 0.07)))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { hover.on = $0 }
+        .animation(.snappy(duration: 0.15), value: selected)
     }
 }

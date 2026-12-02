@@ -25,6 +25,8 @@ protocol BudsDriver: AnyObject {
     func start()
     func stop()
     func receive(_ bytes: [UInt8])
+    /// Ask the buds to re-report their state (called when the popover opens).
+    func refresh()
 
     func setNoiseMode(_ mode: NoiseMode)
     func setAncLevel(_ level: Int)
@@ -40,6 +42,7 @@ protocol BudsDriver: AnyObject {
 
 extension BudsDriver {
     func stop() {}
+    func refresh() {}
     func setAncLevel(_ level: Int) {}
     func setAmbientVolume(_ value: Int) {}
     func setEqualizer(_ preset: Int) {}

@@ -1,5 +1,6 @@
 import AppKit
 import IOBluetooth
+import SceneKit
 import SwiftUI
 
 /// `BudsBar --preview [samsung|realme]` opens the popover in a normal window with demo data.
@@ -47,5 +48,35 @@ enum PreviewWindow {
         w.setContentSize(host.fittingSize)
         w.makeKeyAndOrderFront(nil)
         window = w
+
+        if let j = args.firstIndex(of: "--snapshot"), args.count > j + 1 {
+            let path = args[j + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                w.setContentSize(host.fittingSize)
+                snapshot(host, to: path)
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    /// Renders the window content to PNG, compositing SceneKit views (which cacheDisplay can't capture).
+    static func snapshot(_ view: NSView, to path: String) {
+        view.layoutSubtreeIfNeeded()
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        func walk(_ v: NSView) {
+            if let scn = v as? SCNView {
+                let frame = scn.convert(scn.bounds, to: view)
+                let flipped = NSRect(x: frame.minX, y: view.isFlipped ? view.bounds.height - frame.maxY : frame.minY,
+                                     width: frame.width, height: frame.height)
+                scn.snapshot().draw(in: flipped)
+            }
+            v.subviews.forEach(walk)
+        }
+        walk(view)
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 }
