@@ -68,7 +68,7 @@ struct BudsTheme {
     /// Unselected circle / chip fill.
     var control: Color
 
-    static func make(family: BudsFamily?, palette: PaletteChoice, glass: GlassStyle) -> BudsTheme {
+    static func make(brand: ThemeBrand?, palette: PaletteChoice, glass: GlassStyle) -> BudsTheme {
         // Liquid Glass shows more of what's behind it, so cards get lighter; Solid gets slightly firmer cards.
         let baseAlpha: (CGFloat, CGFloat) = switch glass.effective {
         case .liquid: (0.035, 0.06)
@@ -78,32 +78,47 @@ struct BudsTheme {
         let cardBase = dynamicColor(light: NSColor(white: 0, alpha: baseAlpha.0), dark: NSColor(white: 1, alpha: baseAlpha.1))
         let control = dynamicColor(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.12))
 
-        guard palette == .brand, let family else {
+        guard palette == .brand, let brand else {
             return BudsTheme(accent: .accentColor, onAccent: .white, cardBase: cardBase, cardTint: .clear, control: control)
         }
+        let c = AccentOverride.current ?? brand.colors
+        return BudsTheme(
+            accent: dynamicColor(light: rgb(c.light), dark: rgb(c.dark)),
+            onAccent: dynamicColor(light: rgb(c.onLight), dark: rgb(c.onDark)),
+            cardBase: cardBase,
+            cardTint: dynamicColor(light: rgb(c.light, 0.05), dark: rgb(c.dark, 0.07)),
+            control: dynamicColor(light: rgb(c.light, 0.10), dark: rgb(c.dark, 0.16)))
+    }
+}
+
+/// Accent colours for one mode pair: a deeper tone for Light, a lifted one for Dark, and the text colour on each.
+struct AccentColors {
+    let light: UInt32, dark: UInt32, onLight: UInt32, onDark: UInt32
+}
+
+/// Which brand's colours the popover wears.
+enum ThemeBrand {
+    case samsung, oneplus, realme
+
+    static func of(family: BudsFamily?, name: String?) -> ThemeBrand? {
+        guard let family else { return nil }
         switch family {
-        case .samsung:
-            // Galaxy blue: deeper in light mode for contrast, lifted in dark so it doesn't sink into the background.
-            return BudsTheme(
-                accent: dynamicColor(light: rgb(0x2F6BFF), dark: rgb(0x5C8DFF)),
-                onAccent: .white,
-                cardBase: cardBase,
-                cardTint: dynamicColor(light: rgb(0x2F6BFF, 0.05), dark: rgb(0x5C8DFF, 0.07)),
-                control: dynamicColor(light: rgb(0x2F6BFF, 0.10), dark: rgb(0x5C8DFF, 0.16)))
-        case .oppo:
-            // realme yellow: a richer gold in light mode so it reads on white; dark text on top in both modes.
-            return BudsTheme(
-                accent: dynamicColor(light: rgb(0xEDB900), dark: rgb(0xFFD43B)),
-                onAccent: dynamicColor(light: rgb(0x2E2400), dark: rgb(0x2E2400)),
-                cardBase: cardBase,
-                cardTint: dynamicColor(light: rgb(0xC99A00, 0.06), dark: rgb(0xFFD43B, 0.06)),
-                control: dynamicColor(light: rgb(0xC99A00, 0.12), dark: rgb(0xFFD43B, 0.14)))
+        case .samsung: return .samsung
+        case .oppo: return (name ?? "").lowercased().contains("oneplus") ? .oneplus : .realme
+        }
+    }
+
+    var colors: AccentColors {
+        switch self {
+        case .samsung: AccentColors(light: 0x2F6BFF, dark: 0x5C8DFF, onLight: 0xFFFFFF, onDark: 0xFFFFFF)   // Galaxy blue
+        case .oneplus: AccentColors(light: 0xE5303F, dark: 0xFF5F6A, onLight: 0xFFFFFF, onDark: 0xFFFFFF)   // Crimson
+        case .realme: AccentColors(light: 0x0E9C9C, dark: 0x3DD6C6, onLight: 0xFFFFFF, onDark: 0x06302C)    // Teal
         }
     }
 }
 
 private struct BudsThemeKey: EnvironmentKey {
-    static let defaultValue = BudsTheme.make(family: nil, palette: .system, glass: .frosted)
+    static let defaultValue = BudsTheme.make(brand: nil, palette: .system, glass: .frosted)
 }
 
 extension EnvironmentValues {
@@ -122,4 +137,16 @@ struct CardBackground: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.cardTint)
         }
     }
+}
+
+/// Preview-only: `--accent LIGHT,DARK,ON_LIGHT,ON_DARK` (hex) overrides the brand colours
+/// so candidate palettes can be rendered in the real UI.
+enum AccentOverride {
+    static let current: AccentColors? = {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: "--accent"), a.count > i + 1 else { return nil }
+        let v = a[i + 1].split(separator: ",").compactMap { UInt32($0, radix: 16) }
+        guard v.count == 4 else { return nil }
+        return AccentColors(light: v[0], dark: v[1], onLight: v[2], onDark: v[3])
+    }()
 }

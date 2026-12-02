@@ -35,7 +35,8 @@ struct PopoverView: View {
 
     private var theme: BudsTheme {
         let family = manager.session?.driver.family ?? manager.devices.first?.family
-        return BudsTheme.make(family: family, palette: palette, glass: glass)
+        let name = manager.session?.driver.modelName ?? manager.devices.first?.name
+        return BudsTheme.make(brand: ThemeBrand.of(family: family, name: name), palette: palette, glass: glass)
     }
 
     var body: some View {
