@@ -1,0 +1,166 @@
+import AppKit
+import Foundation
+import IOBluetooth
+import Observation
+import UserNotifications
+
+struct PairedBuds: Identifiable, Equatable {
+    let id: String          // Bluetooth address
+    let name: String
+    let family: BudsFamily
+    let isConnected: Bool
+    let device: IOBluetoothDevice
+
+    static func == (a: PairedBuds, b: PairedBuds) -> Bool {
+        a.id == b.id && a.name == b.name && a.isConnected == b.isConnected
+    }
+}
+
+/// Watches paired buds, opens a control session to whichever one is connected,
+/// and lets the user connect/switch between them.
+@Observable
+final class DeviceManager: NSObject {
+    static let shared = DeviceManager()
+
+    var devices: [PairedBuds] = []
+    var session: BudsSession?
+    var connectingID: String?
+
+    @ObservationIgnored private var connectNote: IOBluetoothUserNotification?
+    @ObservationIgnored private var disconnectNotes: [String: IOBluetoothUserNotification] = [:]
+    @ObservationIgnored private var batteryTimer: Timer?
+    @ObservationIgnored private var lowBatteryAlerted = false
+
+    override init() {
+        super.init()
+        refresh()
+        connectNote = IOBluetoothDevice.register(forConnectNotifications: self,
+                                                 selector: #selector(deviceConnected(_:device:)))
+        if let connected = devices.first(where: \.isConnected) {
+            watchDisconnect(connected.device)
+            startSession(connected.device)
+        }
+        batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            self?.checkLowBattery()
+        }
+    }
+
+    static func driver(for device: IOBluetoothDevice) -> BudsDriver? {
+        let name = device.name ?? ""
+        if OppoDriver.matches(name) { return OppoDriver(name: name) }
+        if let model = SamsungDriver.Model.detect(name) { return SamsungDriver(model: model) }
+        return nil
+    }
+
+    func refresh() {
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        devices = paired.compactMap { d in
+            guard let driver = Self.driver(for: d), let address = d.addressString else { return nil }
+            return PairedBuds(id: address, name: d.name ?? driver.modelName, family: driver.family,
+                              isConnected: d.isConnected(), device: d)
+        }
+        .sorted { ($0.isConnected ? 0 : 1, $0.name) < ($1.isConnected ? 0 : 1, $1.name) }
+    }
+
+    // MARK: Sessions
+
+    func startSession(_ device: IOBluetoothDevice) {
+        guard let driver = Self.driver(for: device) else { return }
+        if let session, session.address == device.addressString, session.status != .closed,
+           !isFailed(session.status) { return }
+        session?.close()
+        let s = BudsSession(device: device, driver: driver)
+        session = s
+        s.open()
+    }
+
+    func retry() {
+        guard let device = session?.device else { return }
+        session?.close()
+        session = nil
+        startSession(device)
+    }
+
+    private func isFailed(_ s: BudsSession.Status) -> Bool {
+        if case .failed = s { return true }
+        return false
+    }
+
+    /// Connects the buds to this Mac (baseband + audio). The session starts from the connect notification.
+    func connect(_ buds: PairedBuds) {
+        connectingID = buds.id
+        if buds.isConnected {
+            startSession(buds.device)
+            connectingID = nil
+            return
+        }
+        let result = buds.device.openConnection(self)
+        if result != kIOReturnSuccess { connectingID = nil }
+    }
+
+    func disconnect(_ buds: PairedBuds) {
+        if session?.address == buds.id {
+            session?.close()
+            session = nil
+        }
+        buds.device.closeConnection()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.refresh() }
+    }
+
+    @objc func connectionComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        if status != kIOReturnSuccess { connectingID = nil }
+        refresh()
+    }
+
+    @objc private func deviceConnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        guard Self.driver(for: device) != nil else { return }
+        watchDisconnect(device)
+        refresh()
+        // Give macOS a moment to bring up the audio profiles before opening the control channel.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, device.isConnected() else { return }
+            self.connectingID = nil
+            if self.session == nil || self.session?.status != .connected || self.session?.address == device.addressString {
+                self.startSession(device)
+            }
+        }
+    }
+
+    private func watchDisconnect(_ device: IOBluetoothDevice) {
+        guard let address = device.addressString, disconnectNotes[address] == nil else { return }
+        disconnectNotes[address] = device.register(forDisconnectNotification: self,
+                                                   selector: #selector(deviceDisconnected(_:device:)))
+    }
+
+    @objc private func deviceDisconnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        note.unregister()
+        if let address = device.addressString { disconnectNotes[address] = nil }
+        if session?.address == device.addressString {
+            session?.close()
+            session = nil
+        }
+        refresh()
+        if session == nil, let other = devices.first(where: \.isConnected) {
+            startSession(other.device)
+        }
+    }
+
+    // MARK: Low battery
+
+    private func checkLowBattery() {
+        guard UserDefaults.standard.object(forKey: "lowBatteryAlerts") as? Bool ?? true,
+              let session, session.status == .connected,
+              let level = session.driver.state.lowestBudBattery else { return }
+        let anyCharging = session.driver.state.chargingLeft || session.driver.state.chargingRight
+        if level <= 15, !lowBatteryAlerted, !anyCharging {
+            lowBatteryAlerted = true
+            let content = UNMutableNotificationContent()
+            content.title = "\(session.driver.modelName) battery low"
+            content.body = "An earbud is at \(level)%. Time to put them back in the case."
+            UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: "lowbattery", content: content, trigger: nil))
+        } else if level >= 30 {
+            lowBatteryAlerted = false
+        }
+    }
+}

@@ -1,0 +1,136 @@
+import Foundation
+import Observation
+
+/// Which wire protocol a pair of earbuds speaks.
+enum BudsFamily: String {
+    case samsung = "Samsung Galaxy Buds"
+    case oppo = "Realme / OnePlus / OPPO"
+}
+
+enum NoiseMode: String, CaseIterable, Identifiable {
+    case off, anc, ambient, adaptive
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .anc: "Noise Cancel"
+        case .ambient: "Ambient"
+        case .adaptive: "Adaptive"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .off: "circle.slash"
+        case .anc: "shield.lefthalf.filled"
+        case .ambient: "ear"
+        case .adaptive: "sparkles"
+        }
+    }
+}
+
+enum WearState: Equatable {
+    case unknown, wearing, outOfEar, inCase
+
+    var label: String {
+        switch self {
+        case .unknown: ""
+        case .wearing: "In ear"
+        case .outOfEar: "Out of ear"
+        case .inCase: "In case"
+        }
+    }
+}
+
+enum Side: String, CaseIterable, Identifiable {
+    case left, right
+    var id: String { rawValue }
+    var title: String { self == .left ? "Left" : "Right" }
+}
+
+/// A generic "pick one of these" option, used for touch actions, EQ presets, ANC levels.
+struct Choice: Identifiable, Hashable {
+    let id: Int
+    let title: String
+    var symbol: String? = nil
+}
+
+/// Gesture identifiers. Samsung only has `.hold`; OPPO-family buds have all three.
+enum Gesture: Int, CaseIterable, Identifiable {
+    case doubleTap = 0x0201
+    case tripleTap = 0x0301
+    case hold = 0x0401
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .doubleTap: "Double tap"
+        case .tripleTap: "Triple tap"
+        case .hold: "Touch & hold"
+        }
+    }
+}
+
+struct GestureKey: Hashable {
+    let side: Side
+    let gesture: Gesture
+}
+
+/// What the connected model can do. The UI only shows what is listed here.
+struct Capabilities {
+    var noiseModes: [NoiseMode] = []
+    var ancLevels: [Choice] = []           // empty = no strength control
+    var ambientVolumeMax: Int = 0          // 0 = no ambient volume control
+    var eqPresets: [Choice] = []
+    var gestures: [Gesture] = []
+    var gestureActions: [Choice] = []
+    var touchLock = false
+    var findBuds = false
+    var muteWhileFinding = false
+    var gameMode = false
+    var detectConversations = false
+    var sidetone = false
+    var seamlessConnection = false
+    var outsideDoubleTap = false
+    var hiResAudio = false
+    var multipoint = false
+}
+
+/// Live state of the connected buds. Every field is optional/unknown until the buds report it.
+@Observable
+final class BudsState {
+    var batteryLeft: Int?
+    var batteryRight: Int?
+    var batteryCase: Int?
+    var chargingLeft = false
+    var chargingRight = false
+    var chargingCase = false
+    var wearLeft: WearState = .unknown
+    var wearRight: WearState = .unknown
+
+    var noiseMode: NoiseMode?
+    var ancLevel: Int?
+    var ambientVolume: Int?
+    var eqPreset: Int?
+    var gameMode: Bool?
+    var detectConversations: Bool?
+    var detectConversationsDuration: Int?
+    var sidetone: Bool?
+    var seamlessConnection: Bool?
+    var outsideDoubleTap: Bool?
+    var hiResAudio: Bool?
+    var multipoint: Bool?
+    var touchLocked: Bool?
+    var gestureActions: [GestureKey: Int] = [:]
+
+    var findingBuds = false
+    var mutedLeft = false
+    var mutedRight = false
+
+    var firmware: String?
+
+    /// Lowest earbud battery, used for the menu bar label and low-battery alerts.
+    var lowestBudBattery: Int? {
+        [batteryLeft, batteryRight].compactMap { $0 }.min()
+    }
+}

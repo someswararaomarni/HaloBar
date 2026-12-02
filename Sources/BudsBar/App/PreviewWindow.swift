@@ -1,0 +1,51 @@
+import AppKit
+import IOBluetooth
+import SwiftUI
+
+/// `BudsBar --preview [samsung|realme]` opens the popover in a normal window with demo data.
+/// Handy for UI work and screenshots without real earbuds.
+enum PreviewWindow {
+    static var window: NSWindow?
+
+    static func showIfRequested() {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--preview") else { return }
+        let realme = args.count > i + 1 && args[i + 1] == "realme"
+        let tab = args.count > i + 2 ? Tab(rawValue: args[i + 2].capitalized) : nil
+        if let tab { UserDefaults.standard.set(tab.rawValue, forKey: "tab") }
+
+        let driver: BudsDriver = realme ? OppoDriver(name: "realme Buds Air8") : SamsungDriver(model: .buds4Pro)
+        let s = driver.state
+        s.batteryLeft = 86; s.batteryRight = 81; s.batteryCase = 54
+        s.chargingCase = true
+        s.wearLeft = .wearing; s.wearRight = .wearing
+        s.noiseMode = .anc
+        s.ancLevel = realme ? 0x08 : 1
+        s.eqPreset = 1
+        s.gameMode = false; s.detectConversations = true; s.detectConversationsDuration = 1
+        s.sidetone = false; s.seamlessConnection = true; s.outsideDoubleTap = true
+        s.hiResAudio = true; s.multipoint = true; s.touchLocked = false
+        s.firmware = realme ? "1.2.0.8" : nil
+        for side in Side.allCases {
+            s.gestureActions[GestureKey(side: side, gesture: .hold)] = realme ? 0x08 : 2
+            s.gestureActions[GestureKey(side: side, gesture: .doubleTap)] = 0x01
+            s.gestureActions[GestureKey(side: side, gesture: .tripleTap)] = side == .left ? 0x05 : 0x06
+        }
+
+        let device = IOBluetoothDevice(addressString: "12-34-56-78-9A-BC")!
+        let session = BudsSession(device: device, driver: driver)
+        session.status = .connected
+        let manager = DeviceManager.shared
+        manager.session = session
+
+        let host = NSHostingView(rootView: PopoverView(manager: manager).background(.regularMaterial))
+        let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 372, height: 700),
+                         styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        w.title = "BudsBar Preview"
+        w.titlebarAppearsTransparent = true
+        w.contentView = host
+        w.setContentSize(host.fittingSize)
+        w.makeKeyAndOrderFront(nil)
+        window = w
+    }
+}
