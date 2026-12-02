@@ -1,8 +1,14 @@
 import AppKit
 import SwiftUI
 
+/// Holds a setting change that needs a confirmation before it's sent.
+final class PendingChange: ObservableObject {
+    @Published var value: Bool?
+}
+
 struct SoundTab: View {
     let driver: BudsDriver
+    @StateObject private var pendingHiRes = PendingChange()
 
     var body: some View {
         let state = driver.state
@@ -26,8 +32,27 @@ struct SoundTab: View {
                                       isOn: state.gameMode) { driver.setToggle(.gameMode, $0) }
                         }
                         if caps.hiResAudio {
-                            SwitchRow(title: "Hi-Res Audio", caption: "LDAC / LHDC when the source supports it",
-                                      isOn: state.hiResAudio) { driver.setToggle(.hiResAudio, $0) }
+                            SwitchRow(title: "Hi-Res Audio (phone only)",
+                                      caption: "LDAC / LHDC for your phone. Macs play AAC, so quality here stays the same.",
+                                      isOn: pendingHiRes.value ?? state.hiResAudio) { on in
+                                // Switching codec makes the buds rebuild the Bluetooth audio stream, which pauses playback.
+                                if AudioActivity.playingApps().isEmpty {
+                                    driver.setToggle(.hiResAudio, on)
+                                } else {
+                                    pendingHiRes.value = on
+                                }
+                            }
+                            if let pending = pendingHiRes.value {
+                                ConfirmBox(
+                                    message: "Changing this restarts the Bluetooth audio, so what's playing will pause and you'll need to press play again.",
+                                    confirmTitle: pending ? "Turn On" : "Turn Off",
+                                    onConfirm: {
+                                        driver.setToggle(.hiResAudio, pending)
+                                        pendingHiRes.value = nil
+                                    },
+                                    onCancel: { pendingHiRes.value = nil })
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
                         }
                         if caps.detectConversations {
                             SwitchRow(title: "Voice Detect", caption: "Switch to Transparency when you speak",
@@ -337,5 +362,33 @@ struct LinkedDeviceRow: View {
                     .symbolEffect(.variableColor.iterative, isActive: true)
             }
         }
+    }
+}
+
+/// Inline confirmation shown under a setting that would interrupt playback.
+struct ConfirmBox: View {
+    let message: String
+    let confirmTitle: String
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+    @Environment(\.budsTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(message, systemImage: "pause.circle")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel).controlSize(.small)
+                Button(confirmTitle, action: onConfirm)
+                    .buttonStyle(.borderedProminent)
+                    .foregroundStyle(theme.onAccent)
+                    .controlSize(.small)
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.control))
     }
 }
