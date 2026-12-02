@@ -110,7 +110,7 @@ enum ThemeBrand {
 
     var colors: AccentColors {
         switch self {
-        case .samsung: AccentColors(light: 0x2F6BFF, dark: 0x5C8DFF, onLight: 0xFFFFFF, onDark: 0xFFFFFF)   // Galaxy blue
+        case .samsung: AccentColors(light: 0x7B3FF2, dark: 0xA57BFF, onLight: 0xFFFFFF, onDark: 0xFFFFFF)   // Galaxy violet
         case .oneplus: AccentColors(light: 0xE5303F, dark: 0xFF5F6A, onLight: 0xFFFFFF, onDark: 0xFFFFFF)   // Crimson
         case .realme: AccentColors(light: 0x0E9C9C, dark: 0x3DD6C6, onLight: 0xFFFFFF, onDark: 0x06302C)    // Teal
         }
