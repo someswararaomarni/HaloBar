@@ -251,6 +251,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--probe") }) else { return }
         controller = StatusBarController(manager: DeviceManager.shared)
+        if CommandLine.arguments.contains("--noise-test") {
+            // Steps through the noise modes on the connected buds, logging each read-back, then restores the original.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                guard let d = DeviceManager.shared.session?.driver else { LogFile.append("noise-test: no session"); return }
+                let original = d.state.noiseMode ?? .anc
+                LogFile.append("noise-test: start, current \(original)")
+                for (i, m) in [NoiseMode.ambient, .off, .anc, original].enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 2.5) {
+                        d.setNoiseMode(m)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                            LogFile.append("noise-test: asked \(m), headset reports \(d.state.noiseMode.map { "\($0)" } ?? "unknown")")
+                        }
+                    }
+                }
+            }
+            return
+        }
         if CommandLine.arguments.contains("--self-test") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.controller?.runSelfTest() }
             return

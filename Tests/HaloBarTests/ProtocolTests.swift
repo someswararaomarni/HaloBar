@@ -381,3 +381,23 @@ final class CaptureTransport: BudsTransport {
         #expect(JBLDriver(name: "JBL TUNE770NC").defaultLook.headphones)
     }
 }
+
+@Suite struct JBLNoiseControlTests {
+    @Test func readsAndSetsModesLikeTheRealTune770NC() {
+        let d = JBLDriver(name: "JBL TUNE770NC")
+        let t = CaptureTransport()
+        d.transport = t
+        #expect(d.capabilities.noiseModes.isEmpty)   // nothing until the headset answers
+        // Replies captured from a real Tune 770NC.
+        var buf = RealmeAir8CaptureTests.hex("05 5B 08 00 01 09 05 00 00 01 00 00")
+        for (ty, id, p) in JBLDriver.decode(&buf) { d.handle(ty, id, p) }
+        #expect(d.state.noiseMode == .anc && d.capabilities.noiseModes == [.off, .anc, .ambient])
+        d.setNoiseMode(.ambient)
+        #expect(t.written.last == RealmeAir8CaptureTests.hex("05 5A 05 00 06 0E 00 0A 0A"))
+        d.setNoiseMode(.off)
+        #expect(t.written.last == RealmeAir8CaptureTests.hex("05 5A 04 00 06 0E 00 0B"))
+        var push = RealmeAir8CaptureTests.hex("05 5C 06 00 01 09 05 00 00 00")   // mode changed on the headset
+        for (ty, id, p) in JBLDriver.decode(&push) { d.handle(ty, id, p) }
+        #expect(d.state.noiseMode == .off)
+    }
+}

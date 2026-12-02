@@ -5,7 +5,10 @@ import Foundation
 ///
 /// Frame: 05 | type (5A request, 5B response, 5C/5D notification) | length (LE16 = id + payload) | id (LE16) | payload
 /// Battery (0x0CD6) answers with an ack and then a notification [status, role, percent].
-/// JBL's own commands for noise control and EQ aren't documented, so only read-only queries are sent.
+/// Noise control (as documented by the JBL-Headphones-Linux project for the Tune 770NC):
+///   read  0x0901 [05 00]  → reply / push [05 00 status mode]   mode 00 off, 01 ANC, 0A ambient aware
+///   set   0x0E06 [00 0B] off · [00 0A 01] ANC · [00 0A 0A] ambient aware
+/// Shown only after the headset answers the read, so models without it don't get dead buttons.
 final class JBLDriver: BudsDriver {
     let name: String
     let state = BudsState()
@@ -22,7 +25,11 @@ final class JBLDriver: BudsDriver {
     var modelName: String { name }
     var serviceUUIDs: [[UInt8]] { [] }
     var preferredServiceNames: [String] { ["Airoha_APP"] }
-    var capabilities: Capabilities { Capabilities() }
+    var capabilities: Capabilities {
+        var c = Capabilities()
+        if state.reportedFeatures.contains(.anc) { c.noiseModes = [.off, .anc, .ambient] }
+        return c
+    }
 
     static func frame(_ id: UInt16, _ payload: [UInt8]) -> [UInt8] {
         let len = 2 + payload.count
@@ -53,6 +60,7 @@ final class JBLDriver: BudsDriver {
     func start() {
         send(0x0CD6, [0x00])   // battery
         send(0x1E08)           // chip / firmware build
+        send(0x0901, [0x05, 0x00])   // noise mode
         pollTimer?.invalidate()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.send(0x0CD6, [0x00]) }
     }
@@ -73,6 +81,14 @@ final class JBLDriver: BudsDriver {
         switch id {
         case 0x0CD6 where type == 0x5D && p.count >= 3 && p[0] == 0x00:
             state.batteryLeft = Int(min(p[2], 100))
+        case 0x0901 where p.count >= 4 && p[0] == 0x05 && p[1] == 0x00 && p[2] == 0x00:
+            state.reportedFeatures.insert(.anc)
+            switch p[3] {
+            case 0x00: state.noiseMode = .off
+            case 0x01...0x04: state.noiseMode = .anc
+            case 0x0A: state.noiseMode = .ambient
+            default: state.noiseMode = nil   // e.g. TalkThru, which HaloBar doesn't offer
+            }
         case 0x1E08 where p.count > 1:
             // [status] then NUL-padded chip name, SDK name and build date.
             let fields = p.dropFirst().split(separator: 0).map { String(decoding: $0, as: UTF8.self) }.filter { !$0.isEmpty }
@@ -82,7 +98,19 @@ final class JBLDriver: BudsDriver {
         }
     }
 
-    func setNoiseMode(_ mode: NoiseMode) {}
+    func setNoiseMode(_ mode: NoiseMode) {
+        let payload: [UInt8]
+        switch mode {
+        case .off: payload = [0x00, 0x0B]
+        case .anc: payload = [0x00, 0x0A, 0x01]
+        case .ambient: payload = [0x00, 0x0A, 0x0A]
+        case .adaptive: return
+        }
+        state.noiseMode = mode
+        send(0x0E06, payload)
+        // The write is confirmed by reading the mode back.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.send(0x0901, [0x05, 0x00]) }
+    }
     func setGesture(_ key: GestureKey, action: Int) {}
     func setFindBuds(_ on: Bool) {}
     func setToggle(_ toggle: BudsToggle, _ on: Bool) {}

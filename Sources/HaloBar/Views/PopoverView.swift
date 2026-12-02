@@ -443,7 +443,9 @@ struct LimitedSupportCard: View {
                 Text(session.driver.family == .pixel
                      ? "Battery works over Google's Fast Pair standard. Changing noise control needs your Google account's key for these buds, which only your phone has."
                      : session.driver.family == .jbl
-                     ? "Battery works through the headset's Airoha chip. Noise control and EQ use JBL's own commands, which aren't documented yet."
+                     ? (session.driver.capabilities.noiseModes.isEmpty
+                        ? "Battery works through the headset's Airoha chip. Noise control and EQ use JBL's own commands, which aren't documented for this model yet."
+                        : "Battery and noise control work. EQ and JBL's other settings aren't supported yet.")
                      : "Noise control, EQ and touch settings aren't available for \(session.driver.modelName) yet. Connection, switching and Auto Switch to Mac work.")
                     .font(.system(size: 12))
                     .fixedSize(horizontal: false, vertical: true)
