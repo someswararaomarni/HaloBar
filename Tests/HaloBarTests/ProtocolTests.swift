@@ -370,3 +370,14 @@ final class CaptureTransport: BudsTransport {
         #expect(JBLDriver.matches("JBL TUNE770NC") && !JBLDriver.matches("realme Buds Air8"))
     }
 }
+
+@Suite struct HeadphoneDetectionTests {
+    @Test func overEarModelsUseTheHeadsetLayout() {
+        #expect(JBLDriver(name: "JBL TUNE770NC").isHeadphones)
+        #expect(!JBLDriver(name: "JBL Tune Buds").isHeadphones && !JBLDriver(name: "JBL Live Pro 2").isHeadphones)
+        #expect(SonyDriver(model: .wh1000xm5).isHeadphones && !SonyDriver(model: .wf1000xm5).isHeadphones)
+        #expect(SoundcoreDriver(name: "Soundcore Life Q30").isHeadphones && !SoundcoreDriver(name: "Soundcore Liberty 4 NC").isHeadphones)
+        #expect(HuaweiDriver(name: "HUAWEI FreeBuds Studio").isHeadphones && !RedmiDriver(name: "Redmi Buds 5C").isHeadphones)
+        #expect(JBLDriver(name: "JBL TUNE770NC").defaultLook.headphones)
+    }
+}

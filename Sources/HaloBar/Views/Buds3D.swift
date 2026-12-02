@@ -47,6 +47,8 @@ struct BudsLook: Equatable {
     var caseShape: CaseShape
     var lightStrip = false
     var finish: Finish
+    /// Over-ear / on-ear headset: drawn as headphones with one battery instead of two buds and a case.
+    var headphones = false
 }
 
 extension SamsungDriver {
@@ -70,7 +72,27 @@ extension OppoDriver {
 }
 
 extension BudsDriver {
+    /// Over-ear and on-ear headsets, by model name.
+    var isHeadphones: Bool {
+        let n = modelName.lowercased()
+        if let s = self as? SonyDriver { return s.model.isHeadphones }
+        if self is JBLDriver {
+            // JBL earbuds carry these words; everything else (Tune 7xx, Live 6xx, Tour One…) is a headset.
+            return !["buds", "beam", "flex", "wave", "peak", "live pro", "tour pro", "endurance", "free", "reflect"].contains { n.contains($0) }
+        }
+        if self is SoundcoreDriver { return ["life q", "space q", "space one", "life tune", "q20", "q30", "q35", "q45"].contains { n.contains($0) } }
+        if self is HuaweiDriver { return n.contains("studio") }
+        if self is NothingDriver { return n.contains("headphone") }
+        return false
+    }
+
     var defaultLook: BudsLook {
+        var look = baseLook
+        look.headphones = isHeadphones
+        return look
+    }
+
+    private var baseLook: BudsLook {
         if let s = self as? SamsungDriver { return s.defaultLook }
         if let o = self as? OppoDriver { return o.defaultLook }
         if let s = self as? SonyDriver {
@@ -173,6 +195,50 @@ enum Buds3D {
         return root
     }
 
+    /// Over-ear headphones: an arched headband, yokes, ear cups and cushions.
+    static func headphones(_ look: BudsLook) -> SCNNode {
+        let root = SCNNode()
+        let f = look.finish
+        // Headband and its padding: arcs drawn as polygons (SCNShape flattens curved arc segments).
+        func arcBand(outer: CGFloat, inner: CGFloat, from: CGFloat, to: CGFloat, depth: CGFloat) -> SCNShape {
+            let path = NSBezierPath()
+            let steps = 24
+            for k in 0...steps {
+                let t = (from + (to - from) * CGFloat(k) / CGFloat(steps)) * .pi / 180
+                let p = NSPoint(x: cos(t) * outer, y: sin(t) * outer)
+                k == 0 ? path.move(to: p) : path.line(to: p)
+            }
+            for k in (0...steps).reversed() {
+                let t = (from + (to - from) * CGFloat(k) / CGFloat(steps)) * .pi / 180
+                path.line(to: NSPoint(x: cos(t) * inner, y: sin(t) * inner))
+            }
+            path.close()
+            path.flatness = 0.01
+            let shape = SCNShape(path: path, extrusionDepth: depth)
+            shape.chamferRadius = 0.03
+            return shape
+        }
+        root.addChildNode(node(arcBand(outer: 1.48, inner: 1.30, from: 8, to: 172, depth: 0.42), shell(f), at: SCNVector3(0, -0.15, 0)))
+        root.addChildNode(node(arcBand(outer: 1.30, inner: 1.18, from: 45, to: 135, depth: 0.34), material(f.trim, rough: 0.85), at: SCNVector3(0, -0.15, 0)))
+        for side in [-1.0, 1.0] {
+            let x = CGFloat(side) * 1.36
+            // Yoke from the band down to the cup.
+            root.addChildNode(node(SCNBox(width: 0.1, height: 0.55, length: 0.22, chamferRadius: 0.04), gloss(f),
+                                   at: SCNVector3(x, -0.1, 0)))
+            // Ear cup (outer shell) and cushion facing inwards.
+            root.addChildNode(node(SCNCylinder(radius: 0.6, height: 0.32), shell(f),
+                                   at: SCNVector3(x, -0.72, 0), euler: SCNVector3(0, 0, CGFloat.pi / 2), scale: SCNVector3(1, 1, 1.25)))
+            root.addChildNode(node(SCNTorus(ringRadius: 0.44, pipeRadius: 0.15), material(f.trim, rough: 0.9),
+                                   at: SCNVector3(x - CGFloat(side) * 0.2, -0.72, 0), euler: SCNVector3(0, 0, CGFloat.pi / 2), scale: SCNVector3(1, 1, 1.25)))
+            // Small accent disc on the outside of each cup.
+            root.addChildNode(node(SCNCylinder(radius: 0.32, height: 0.02), gloss(f),
+                                   at: SCNVector3(x + CGFloat(side) * 0.17, -0.72, 0), euler: SCNVector3(0, 0, CGFloat.pi / 2), scale: SCNVector3(1, 1, 1.25)))
+        }
+        root.position = SCNVector3(0, 0.3, 0)
+        root.scale = SCNVector3(0.9, 0.9, 0.9)
+        return root
+    }
+
     static func chargingCase(_ look: BudsLook) -> SCNNode {
         let root = SCNNode()
         let f = look.finish
@@ -231,6 +297,13 @@ enum Buds3D {
         stage.eulerAngles = SCNVector3(0.16, 0, 0)
         scene.rootNode.addChildNode(stage)
 
+        if look.headphones {
+            // One headset, named "case" so it gets the same slow spin and rest pose.
+            let set = headphones(look)
+            set.name = "case"
+            set.eulerAngles = SCNVector3(0, -0.35, 0)
+            stage.addChildNode(set)
+        } else {
         let left = bud(look)
         left.name = "left"
         let leftHolder = SCNNode()
@@ -251,6 +324,7 @@ enum Buds3D {
         left.eulerAngles = SCNVector3(0, 0.5, 0)
         right.eulerAngles = SCNVector3(0, 0.5, 0)
         box.eulerAngles = SCNVector3(0, -0.35, 0)
+        }
 
         let key = SCNLight()
         key.type = .directional

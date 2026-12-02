@@ -193,17 +193,24 @@ struct HeroView<Bottom: View>: View {
 extension HeroView where Bottom == BatteryRow {
     /// Hero with the standard left / case / right battery row.
     init(driver: BudsDriver, address: String, state: BudsState, spinning: Bool) {
-        self.init(driver: driver, address: address, state: state, spinning: spinning) { BatteryRow(state: state) }
+        self.init(driver: driver, address: address, state: state, spinning: spinning) { BatteryRow(state: state, headphones: driver.isHeadphones) }
     }
 }
 
 struct BatteryRow: View {
     let state: BudsState
+    var headphones = false
     var body: some View {
+        if headphones {
+            // A headset has one battery; it's reported in the left slot.
+            BatteryLabel(title: "Headset", level: state.batteryLeft ?? state.batteryRight,
+                         charging: state.chargingLeft || state.chargingRight, detail: "")
+        } else {
         HStack(spacing: 0) {
             BatteryLabel(title: "Left", level: state.batteryLeft, charging: state.chargingLeft, detail: state.wearLeft.label)
             BatteryLabel(title: "Case", level: state.batteryCase, charging: state.chargingCase, detail: "")
             BatteryLabel(title: "Right", level: state.batteryRight, charging: state.chargingRight, detail: state.wearRight.label)
+        }
         }
     }
 }
