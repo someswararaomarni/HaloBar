@@ -54,4 +54,4 @@ Local install without GitHub: `scripts/install-local.sh`
 2. Copy `Casks/budsbar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/budsbar`.
 
-MIT licensed. Not affiliated with Samsung, Realme, OnePlus or OPPO.
+MIT licensed. Not affiliated with any of the brands above.
