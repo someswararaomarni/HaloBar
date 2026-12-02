@@ -22,8 +22,10 @@ A macOS menu bar app for **Samsung Galaxy Buds** and **Realme / OnePlus / OPPO**
 ## Install
 ```bash
 brew tap someswararaomarni/tap
-brew install --cask budsbar
+brew trust someswararaomarni/tap
+brew install --cask someswararaomarni/tap/budsbar
 ```
+Update with `brew upgrade --cask budsbar`.
 Local install without GitHub: `scripts/install-local.sh`
 
 ## Build
