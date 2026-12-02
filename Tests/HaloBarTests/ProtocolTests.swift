@@ -339,3 +339,20 @@ final class CaptureTransport: BudsTransport {
         #expect(RedmiDriver.matches("Redmi Buds 6 Pro") && !RedmiDriver(name: "Redmi Buds 6 Active").hasANC)
     }
 }
+
+@Suite struct RedmiBuds5CCaptureTests {
+    @Test func parsesRealDeviceInfo() {
+        // GET_DEVICE_INFO reply captured from a real Redmi Buds 5C after a successful handshake.
+        let d = RedmiDriver(name: "Redmi Buds 5C")
+        let payload = RealmeAir8CaptureTests.hex("""
+        0E 00 52 65 64 6D 69 20 42 75 64 73 20 35 43 03 01 10 47 05 03 27 17 50 8C 02 04 00 02 05 00 \
+        04 07 E3 E2 48 02 08 00 02 09 00 02 0A 01
+        """)
+        d.handle(0x04, 0x02, 0x05, payload)
+        #expect(d.state.firmware == "1.0.4.7")
+        #expect(d.state.batteryLeft == 99 && d.state.chargingLeft && d.state.batteryRight == 98 && d.state.batteryCase == 72)
+        // Noise-mode notification it sent: mode 1 (ANC), strength 0 (Balanced).
+        d.handle(0xC7, 0xF4, 0x06, [0x04, 0x00, 0x0B, 0x01, 0x00])
+        #expect(d.state.noiseMode == .anc && d.state.ancLevel == 0)
+    }
+}

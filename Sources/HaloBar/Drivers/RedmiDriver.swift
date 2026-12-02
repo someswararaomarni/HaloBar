@@ -144,7 +144,10 @@ final class RedmiDriver: BudsDriver {
         case .deviceInfo where isResponse:
             parseTLVs(p) { index, data in
                 if index == 0x07, data.count >= 3 { applyBattery(data) }
-                if index == 0x01, data.count >= 4 { state.firmware = String(format: "%d.%d.%d.%d", data[0], data[1], data[2], data[3]) }
+                if index == 0x01, !data.isEmpty {
+                    // Each nibble is one version digit: Redmi Buds 5C sends 10 47 for 1.0.4.7.
+                    state.firmware = data.prefix(4).flatMap { [String($0 >> 4), String($0 & 0x0F)] }.joined(separator: ".")
+                }
             }
         case .reportStatus:
             parseTLVs(p) { index, data in if index == 0x00, data.count >= 3 { applyBattery(data) } }
