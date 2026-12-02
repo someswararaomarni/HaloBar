@@ -11,6 +11,8 @@ enum PreviewWindow {
     static func showIfRequested() {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--preview") else { return }
+        if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
         let realme = args.count > i + 1 && args[i + 1] == "realme"
         let tab = args.count > i + 2 ? Tab(rawValue: args[i + 2].capitalized) : nil
         if let tab { UserDefaults.standard.set(tab.rawValue, forKey: "tab") }

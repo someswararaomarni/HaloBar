@@ -25,6 +25,21 @@ final class MenuPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }
 }
 
+/// Panel background whose hairline border follows Light/Dark mode changes while the app runs
+/// (a CGColor is a snapshot, so it has to be re-resolved when the appearance changes).
+final class PanelBackground: NSVisualEffectView {
+    func updateBorder() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.borderColor = NSColor.separatorColor.cgColor
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateBorder()
+    }
+}
+
 /// SwiftUI reports the popover's ideal height here; the panel follows it.
 struct ContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
@@ -58,7 +73,7 @@ final class StatusBarController: NSObject {
         self.manager = manager
         super.init()
 
-        let effect = NSVisualEffectView()
+        let effect = PanelBackground()
         effect.material = .popover
         effect.blendingMode = .behindWindow
         effect.state = .active
@@ -67,7 +82,7 @@ final class StatusBarController: NSObject {
         effect.layer?.cornerCurve = .continuous
         effect.layer?.masksToBounds = true
         effect.layer?.borderWidth = 0.5
-        effect.layer?.borderColor = NSColor.separatorColor.cgColor
+        effect.updateBorder()
 
         hosting = SizingHostingView(rootView: AnyView(PopoverView(manager: manager)))
         hosting.sizingOptions = [.intrinsicContentSize]
