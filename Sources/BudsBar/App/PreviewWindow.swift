@@ -28,6 +28,8 @@ enum PreviewWindow {
             driver = SonyDriver(model: m)
         } else if let modelName, let m = NothingDriver.Model.detect(modelName) {
             driver = NothingDriver(model: m)
+        } else if let modelName, PixelDriver.matches(modelName) {
+            driver = PixelDriver(name: modelName)
         } else if let modelName, HuaweiDriver.matches(modelName) {
             driver = HuaweiDriver(name: modelName)
             driver.state.reportedFeatures.insert(.anc)

@@ -10,6 +10,7 @@ enum BudsFamily: String {
     case soundcore = "Soundcore"
     case nothing = "Nothing"
     case huawei = "Huawei"
+    case pixel = "Google Pixel Buds"
 }
 
 enum NoiseMode: String, CaseIterable, Identifiable {

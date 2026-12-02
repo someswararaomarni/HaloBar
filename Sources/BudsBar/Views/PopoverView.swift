@@ -317,7 +317,7 @@ struct ConnectedView: View {
                 .animation(.snappy(duration: 0.22), value: state.noiseMode)
             }
 
-            if driver.family == .noise {
+            if driver.family == .noise || driver.family == .pixel {
                 // No vendor controls yet: explain, offer diagnostics, then the general settings.
                 ScrollView {
                     VStack(spacing: 10) {
@@ -433,7 +433,9 @@ struct LimitedSupportCard: View {
     var body: some View {
         Module(title: "Early support") {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Noise control, EQ and touch settings aren't available for \(session.driver.modelName) yet. Connection, switching and Auto Switch to Mac work.")
+                Text(session.driver.family == .pixel
+                     ? "Battery works over Google's Fast Pair standard. Changing noise control needs your Google account's key for these buds, which only your phone has."
+                     : "Noise control, EQ and touch settings aren't available for \(session.driver.modelName) yet. Connection, switching and Auto Switch to Mac work.")
                     .font(.system(size: 12))
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Copy the diagnostics and send them to the BudsBar developer to help add full support.")

@@ -78,6 +78,7 @@ extension BudsDriver {
                 ? BudsLook(bud: .bean, caseShape: .roundedSquare, finish: .black)
                 : BudsLook(bud: .bean, caseShape: .pebble, finish: .white)
         }
+        if self is PixelDriver { return BudsLook(bud: .bean, caseShape: .pebble, finish: .white) }
         if self is NothingDriver { return BudsLook(bud: .flatStem, caseShape: .roundedSquare, finish: .white) }
         if self is HuaweiDriver { return BudsLook(bud: .stem, caseShape: .pebble, finish: .white) }
         if self is SoundcoreDriver { return BudsLook(bud: .stem, caseShape: .pebble, finish: .black) }

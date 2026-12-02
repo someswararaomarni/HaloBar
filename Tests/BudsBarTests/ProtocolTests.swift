@@ -291,3 +291,15 @@ import Testing
         #expect(HuaweiDriver.matches("HUAWEI FreeBuds Pro 3") && !HuaweiDriver.matches("realme Buds Air8"))
     }
 }
+
+@Suite struct PixelProtocolTests {
+    @Test func parsesFastPairBattery() {
+        let d = PixelDriver(name: "Pixel Buds Pro 2")
+        var buf: [UInt8] = [0x03, 0x03, 0x00, 0x03, 0xD5, 0xE4, 0x3C]   // left 85% charging, right in case, case 60%
+        for (g, c, data) in PixelDriver.decode(&buf) { d.handle(g, c, data) }
+        #expect(d.state.batteryLeft == 85 && d.state.chargingLeft)
+        #expect(d.state.batteryRight == nil && d.state.wearRight == .inCase)
+        #expect(d.state.batteryCase == 60)
+        #expect(PixelDriver.matches("Pixel Buds A-Series") && !PixelDriver.matches("Galaxy Buds4 Pro"))
+    }
+}
