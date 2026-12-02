@@ -27,7 +27,7 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 | Soundcore | Liberty, Life, Space and Note models | Battery, firmware, noise control on ANC models (no EQ yet) | From OpenSCQ30; untested |
 | Nothing / CMF | Ear (1), Ear (2), Ear (a), Ear (stick), CMF Buds 2, Buds Pro 2, Buds 2 Plus | Battery, noise control with strengths, EQ (CMF), low latency, find | From Gadgetbridge; untested |
 | Huawei / Honor | FreeBuds, FreeClip, FreeLace, Honor Earbuds | Battery, noise control with strengths, awareness | From OpenFreebuds; untested |
-| Xiaomi / Redmi | Redmi Buds 4–6 Pro and others, Xiaomi Buds | Battery, noise control with Light / Balanced / Deep, EQ presets, find (after the challenge–response handshake) | From Gadgetbridge; untested |
+| Xiaomi / Redmi | Redmi Buds 5C, 4–6 Pro and others, Xiaomi Buds | Battery, noise control with Light / Balanced / Deep, Transparency, EQ presets, find, firmware (after the challenge–response handshake) | Redmi Buds 5C verified on a real device |
 | Google | Pixel Buds A-Series, Pro, Pro 2, 2a | Battery only (noise control needs your Google account key) | Fast Pair standard; untested |
 | Noise | Buds VS102 Plus and others | Connection, switching, Auto Switch, diagnostics | Early support |
 
@@ -47,11 +47,11 @@ Local install without GitHub: `scripts/install-local.sh`
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/HaloBar.app`.
-- `VERSION=1.5.1 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `VERSION=1.5.2 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
 - `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.5.1` and attach `dist/HaloBar-1.5.1.zip`.
+1. Push this repo to GitHub. Create release `v1.5.2` and attach `dist/HaloBar-1.5.2.zip`.
 2. Copy `Casks/halobar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/halobar`.
 
