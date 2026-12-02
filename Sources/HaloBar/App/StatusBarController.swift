@@ -205,7 +205,7 @@ final class StatusBarController: NSObject {
         panel.isVisible ? close() : open()
     }
 
-    private func open() {
+    func open() {
         manager.refresh()
         manager.session?.driver.refresh()
         manager.panelVisible = true
@@ -252,6 +252,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller = StatusBarController(manager: DeviceManager.shared)
         if CommandLine.arguments.contains("--self-test") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.controller?.runSelfTest() }
+            return
         }
+        guard !CommandLine.arguments.contains("--preview") else { return }
+        // First launch on a Mac: drop the panel down once so people see where HaloBar lives.
+        if !UserDefaults.standard.bool(forKey: "hasLaunchedBefore") {
+            UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.controller?.open() }
+        }
+    }
+
+    /// Opening HaloBar again (Finder, Launchpad, Spotlight) shows the menu bar panel instead of a window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        controller?.open()
+        return false
     }
 }

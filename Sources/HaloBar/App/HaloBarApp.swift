@@ -1,22 +1,24 @@
+import AppKit
 import ServiceManagement
 import SwiftUI
 import UserNotifications
 
+/// Pure AppKit entry point. HaloBar lives only in the menu bar, so there are no SwiftUI scenes:
+/// a SwiftUI `App` must declare a window, and macOS showed that empty window when the app was opened.
 @main
-struct HaloBarApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+enum HaloBarMain {
+    static let delegate = AppDelegate()
 
-    init() {
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)   // no Dock icon, no app menu
+        app.delegate = delegate
         SettingsMigration.importFromBudsBar()
         if Bundle.main.bundleIdentifier != nil {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
         DispatchQueue.main.async { PreviewWindow.showIfRequested(); Probe.runIfRequested(); ChannelProbe.runIfRequested() }
-    }
-
-    var body: some Scene {
-        // The menu bar item and its panel are AppKit (see StatusBarController); SwiftUI needs at least one scene.
-        Settings { EmptyView() }
+        app.run()
     }
 }
 
