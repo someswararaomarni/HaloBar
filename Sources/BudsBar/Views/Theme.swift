@@ -67,6 +67,8 @@ struct BudsTheme {
     var cardTint: Color
     /// Unselected circle / chip fill.
     var control: Color
+    /// Nothing-style look: dot-grid cards and dot-matrix section titles with a red dot.
+    var dotted = false
 
     static func make(brand: ThemeBrand?, palette: PaletteChoice, glass: GlassStyle) -> BudsTheme {
         // Liquid Glass shows more of what's behind it, so cards get lighter; Solid gets slightly firmer cards.
@@ -82,6 +84,15 @@ struct BudsTheme {
             return BudsTheme(accent: .accentColor, onAccent: .white, cardBase: cardBase, cardTint: .clear, control: control)
         }
         let c = AccentOverride.current ?? brand.colors
+        if brand == .nothing, AccentOverride.current == nil {
+            // Monochrome: black controls on light, white on dark, neutral cards with a dot grid.
+            return BudsTheme(
+                accent: dynamicColor(light: rgb(0x111111), dark: rgb(0xF2F2F2)),
+                onAccent: dynamicColor(light: rgb(0xFFFFFF), dark: rgb(0x111111)),
+                cardBase: cardBase, cardTint: .clear,
+                control: dynamicColor(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.11)),
+                dotted: true)
+        }
         return BudsTheme(
             accent: dynamicColor(light: rgb(c.light), dark: rgb(c.dark)),
             onAccent: dynamicColor(light: rgb(c.onLight), dark: rgb(c.onDark)),
@@ -120,8 +131,8 @@ enum ThemeBrand {
         case .noise: AccentColors(light: 0x2563EB, dark: 0x60A5FA, onLight: 0xFFFFFF, onDark: 0x0B1E3F)  // Electric blue
         case .sony: AccentColors(light: 0x3F3F46, dark: 0xD4D4D8, onLight: 0xFFFFFF, onDark: 0x18181B)       // Graphite
         case .soundcore: AccentColors(light: 0x0284C7, dark: 0x38BDF8, onLight: 0xFFFFFF, onDark: 0x082F49)  // Sky blue
-        case .nothing: AccentColors(light: 0x4D8C00, dark: 0xA6E22E, onLight: 0xFFFFFF, onDark: 0x1A2E00)    // Lime (proposal)
-        case .huawei: AccentColors(light: 0xC2410C, dark: 0xFB923C, onLight: 0xFFFFFF, onDark: 0x2A0E02)     // Copper (proposal)
+        case .nothing: AccentColors(light: 0x111111, dark: 0xF2F2F2, onLight: 0xFFFFFF, onDark: 0x111111)    // Monochrome, dotted
+        case .huawei: AccentColors(light: 0xC2410C, dark: 0xFB923C, onLight: 0xFFFFFF, onDark: 0x2A0E02)     // Copper
         case .realme: AccentColors(light: 0x0E9C9C, dark: 0x3DD6C6, onLight: 0xFFFFFF, onDark: 0x06302C)    // Teal
         }
     }
@@ -145,6 +156,7 @@ struct CardBackground: View {
         ZStack {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.cardBase)
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.cardTint)
+            if theme.dotted { DotGrid().clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
         }
     }
 }
@@ -160,3 +172,27 @@ enum AccentOverride {
         return AccentColors(light: v[0], dark: v[1], onLight: v[2], onDark: v[3])
     }()
 }
+
+/// Faint dot-matrix texture (drawn, not an image) for the Nothing-style theme.
+struct DotGrid: View {
+    var spacing: CGFloat = 7
+    var body: some View {
+        Canvas { ctx, size in
+            var path = Path()
+            var y = spacing / 2
+            while y < size.height {
+                var x = spacing / 2
+                while x < size.width {
+                    path.addEllipse(in: CGRect(x: x - 0.6, y: y - 0.6, width: 1.2, height: 1.2))
+                    x += spacing
+                }
+                y += spacing
+            }
+            ctx.fill(path, with: .color(.primary.opacity(0.09)))
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Signature red dot used beside section titles in the Nothing-style theme.
+let nothingRed = Color(red: 0.84, green: 0.10, blue: 0.13)

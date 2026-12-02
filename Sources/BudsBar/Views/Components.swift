@@ -9,13 +9,25 @@ final class HoverState: ObservableObject {
 struct Module<Content: View>: View {
     var title: String? = nil
     @ViewBuilder var content: Content
+    @Environment(\.budsTheme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.primary.opacity(0.85))
+                if theme.dotted {
+                    // Dot-matrix style heading: uppercase monospaced with a red dot.
+                    HStack(spacing: 6) {
+                        Circle().fill(nothingRed).frame(width: 5, height: 5)
+                        Text(title.uppercased())
+                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .tracking(1.2)
+                            .foregroundStyle(.primary.opacity(0.85))
+                    }
+                } else {
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.primary.opacity(0.85))
+                }
             }
             content
         }
