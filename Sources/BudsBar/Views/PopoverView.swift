@@ -66,11 +66,12 @@ struct PopoverView: View {
         }
         .padding(12)
         .frame(width: 340)
-        .animation(.snappy(duration: 0.25), value: manager.session?.status)
-        .onAppear {
-            manager.refresh()
-            manager.session?.driver.refresh()
+        .fixedSize(horizontal: false, vertical: true)
+        .background(GeometryReader { g in Color.clear.preference(key: ContentHeightKey.self, value: g.size.height) })
+        .onPreferenceChange(ContentHeightKey.self) { h in
+            DispatchQueue.main.async { PanelSizing.onHeight?(h) }
         }
+        .animation(.snappy(duration: 0.25), value: manager.session?.status)
     }
 }
 
@@ -260,13 +261,18 @@ struct ConnectedView: View {
     let session: BudsSession
     @Binding var tab: Tab
 
+    /// Room left for the tab content after the header, 3D card, noise control, tab bar and footer.
+    static var tabMaxHeight: CGFloat {
+        max(220, (NSScreen.main?.visibleFrame.height ?? 900) - 500)
+    }
+
     var body: some View {
         let driver = session.driver
         let state = driver.state
         let caps = driver.capabilities
 
         VStack(spacing: 10) {
-            HeroView(driver: driver, address: session.address, state: state, spinning: true)
+            HeroView(driver: driver, address: session.address, state: state, spinning: DeviceManager.shared.panelVisible)
 
             if !caps.noiseModes.isEmpty {
                 Module(title: "Noise Control") {
@@ -308,15 +314,21 @@ struct ConnectedView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            Group {
-                switch tab {
-                case .sound: SoundTab(driver: driver)
-                case .controls: ControlsTab(driver: driver)
-                case .device: DeviceTab(session: session)
+            // Tab content scrolls only if it wouldn't fit under the menu bar on this screen.
+            ScrollView {
+                Group {
+                    switch tab {
+                    case .sound: SoundTab(driver: driver)
+                    case .controls: ControlsTab(driver: driver)
+                    case .device: DeviceTab(session: session)
+                    }
                 }
+                .id(tab)
+                .transition(.opacity)
             }
-            .id(tab)
-            .transition(.opacity)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.automatic)
+            .frame(maxHeight: Self.tabMaxHeight)
         }
         .animation(.snappy(duration: 0.2), value: tab)
     }

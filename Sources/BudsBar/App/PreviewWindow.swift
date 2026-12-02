@@ -37,6 +37,7 @@ enum PreviewWindow {
         let session = BudsSession(device: device, driver: driver)
         session.status = args.contains("connecting") ? .connecting : .connected
         let manager = DeviceManager.shared
+        manager.panelVisible = true
         manager.session = args.contains("disconnected") ? nil : session
 
         let host = NSHostingView(rootView: PopoverView(manager: manager).background(.regularMaterial))

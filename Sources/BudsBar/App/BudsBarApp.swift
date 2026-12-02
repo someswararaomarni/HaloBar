@@ -4,8 +4,7 @@ import UserNotifications
 
 @main
 struct BudsBarApp: App {
-    private let manager = DeviceManager.shared
-    @AppStorage("showPercent") private var showPercent = true
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         if Bundle.main.bundleIdentifier != nil {
@@ -15,27 +14,8 @@ struct BudsBarApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra {
-            PopoverView(manager: manager)
-        } label: {
-            MenuBarLabel(manager: manager, showPercent: showPercent)
-        }
-        .menuBarExtraStyle(.window)
-    }
-}
-
-struct MenuBarLabel: View {
-    let manager: DeviceManager
-    let showPercent: Bool
-
-    var body: some View {
-        let connected = manager.session?.status == .connected
-        HStack(spacing: 3) {
-            Image(systemName: connected ? "earbuds" : "earbuds.case")
-            if showPercent, connected, let level = manager.session?.driver.state.lowestBudBattery {
-                Text("\(level)%").monospacedDigit()
-            }
-        }
+        // The menu bar item and its panel are AppKit (see StatusBarController); SwiftUI needs at least one scene.
+        Settings { EmptyView() }
     }
 }
 

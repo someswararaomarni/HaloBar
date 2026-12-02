@@ -1,0 +1,197 @@
+import AppKit
+import Observation
+import SwiftUI
+
+/// Borderless panel that drops down from the menu bar like Control Center's modules.
+final class MenuPanel: NSPanel {
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 340, height: 300),
+                   styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+                   backing: .buffered, defer: true)
+        isFloatingPanel = true
+        level = .popUpMenu
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = true
+        isMovable = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        animationBehavior = .utilityWindow
+    }
+
+    override var canBecomeKey: Bool { true }
+
+    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+}
+
+/// SwiftUI reports the popover's ideal height here; the panel follows it.
+struct ContentHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+enum PanelSizing {
+    static var onHeight: ((CGFloat) -> Void)?
+}
+
+/// Hosting view that tells us whenever SwiftUI's preferred size changes, so the panel can shrink as well as grow.
+final class SizingHostingView<Content: View>: NSHostingView<Content> {
+    var onSizeChange: (() -> Void)?
+    override func invalidateIntrinsicContentSize() {
+        super.invalidateIntrinsicContentSize()
+        DispatchQueue.main.async { [weak self] in self?.onSizeChange?() }
+    }
+}
+
+/// Owns the menu bar icon and the drop-down panel.
+/// Replaces SwiftUI's MenuBarExtra, whose window grows with its content but never shrinks back.
+final class StatusBarController: NSObject {
+    private let manager: DeviceManager
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let panel = MenuPanel()
+    private var hosting: SizingHostingView<AnyView>!
+    private var clickMonitor: Any?
+    private var lastHeight: CGFloat = 0
+
+    init(manager: DeviceManager) {
+        self.manager = manager
+        super.init()
+
+        let effect = NSVisualEffectView()
+        effect.material = .popover
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = 12
+        effect.layer?.cornerCurve = .continuous
+        effect.layer?.masksToBounds = true
+        effect.layer?.borderWidth = 0.5
+        effect.layer?.borderColor = NSColor.separatorColor.cgColor
+
+        hosting = SizingHostingView(rootView: AnyView(PopoverView(manager: manager)))
+        hosting.sizingOptions = [.intrinsicContentSize]
+        hosting.translatesAutoresizingMaskIntoConstraints = true
+        hosting.autoresizingMask = [.width, .height]
+        hosting.onSizeChange = { [weak self] in self?.fitToContent() }
+        PanelSizing.onHeight = { [weak self] _ in self?.fitToContent() }
+        effect.addSubview(hosting)
+        panel.contentView = effect
+        hosting.frame = effect.bounds
+
+        if let button = statusItem.button {
+            button.target = self
+            button.action = #selector(toggle)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.imagePosition = .imageLeading
+        }
+        updateLabel()
+        observeLabel()
+        NotificationCenter.default.addObserver(self, selector: #selector(defaultsChanged),
+                                               name: UserDefaults.didChangeNotification, object: nil)
+    }
+
+    /// `--self-test`: opens the panel, cycles the tabs and logs sizes, so resizing can be checked without clicking.
+    func runSelfTest() {
+        open()
+        let tabs = ["Sound", "Device", "Controls", "Sound", "Device", "Sound"]
+        for (i, t) in tabs.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i + 1) * 1.2) { [self] in
+                UserDefaults.standard.set(t, forKey: "tab")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in
+                    let f = panel.frame
+                    LogFile.append("selftest tab=\(t) panel=\(Int(f.height)) content=\(Int(hosting.fittingSize.height)) hostingFrame=\(Int(hosting.frame.height)) top=\(Int(f.maxY))")
+                    if i == tabs.count - 1 { close() }
+                }
+            }
+        }
+    }
+
+    // MARK: Menu bar label
+
+    private func updateLabel() {
+        guard let button = statusItem.button else { return }
+        let connected = manager.session?.status == .connected
+        let image = NSImage(systemSymbolName: connected ? "earbuds" : "earbuds.case", accessibilityDescription: "BudsBar")
+        image?.isTemplate = true
+        button.image = image
+        let showPercent = UserDefaults.standard.object(forKey: "showPercent") as? Bool ?? true
+        if showPercent, connected, let level = manager.session?.driver.state.lowestBudBattery {
+            button.title = " \(level)%"
+            button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        } else {
+            button.title = ""
+        }
+    }
+
+    /// Re-renders the label whenever the connection status or battery it shows changes.
+    private func observeLabel() {
+        withObservationTracking {
+            _ = manager.session?.status
+            _ = manager.session?.driver.state.lowestBudBattery
+        } onChange: { [weak self] in
+            DispatchQueue.main.async {
+                self?.updateLabel()
+                self?.observeLabel()
+            }
+        }
+    }
+
+    @objc private func defaultsChanged() { updateLabel() }
+
+    // MARK: Panel
+
+    @objc private func toggle() {
+        panel.isVisible ? close() : open()
+    }
+
+    private func open() {
+        manager.refresh()
+        manager.session?.driver.refresh()
+        manager.panelVisible = true
+        fitToContent(force: true)
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+        statusItem.button?.highlight(true)
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.close()
+        }
+    }
+
+    private func close() {
+        panel.orderOut(nil)
+        manager.panelVisible = false
+        statusItem.button?.highlight(false)
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
+    }
+
+    /// Sizes the panel to SwiftUI's content and pins its top edge just under the menu bar icon.
+    private func fitToContent(force: Bool = false) {
+        let size = hosting.fittingSize
+        guard size.height > 0, force || abs(size.height - lastHeight) > 0.5 else { return }
+        lastHeight = size.height
+        guard let button = statusItem.button, let buttonWindow = button.window else { return }
+        let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        let screen = buttonWindow.screen ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? .zero
+        let height = min(size.height, visible.height - 8)
+        var x = anchor.midX - size.width / 2
+        x = max(visible.minX + 6, min(x, visible.maxX - size.width - 6))
+        let top = anchor.minY - 5
+        panel.setFrame(NSRect(x: x, y: top - height, width: size.width, height: height), display: true, animate: false)
+        panel.invalidateShadow()
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var controller: StatusBarController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--probe") }) else { return }
+        controller = StatusBarController(manager: DeviceManager.shared)
+        if CommandLine.arguments.contains("--self-test") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.controller?.runSelfTest() }
+        }
+    }
+}

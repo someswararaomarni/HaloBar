@@ -25,6 +25,8 @@ final class DeviceManager: NSObject {
     var devices: [PairedBuds] = []
     var session: BudsSession?
     var connectingID: String?
+    /// True while the menu bar panel is on screen; the 3D view only animates then.
+    var panelVisible = false
 
     @ObservationIgnored private var connectNote: IOBluetoothUserNotification?
     @ObservationIgnored private var disconnectNotes: [String: IOBluetoothUserNotification] = [:]
