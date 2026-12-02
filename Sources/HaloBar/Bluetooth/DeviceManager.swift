@@ -66,6 +66,7 @@ final class DeviceManager: NSObject {
         if let m = NothingDriver.Model.detect(name) { return NothingDriver(model: m) }
         if HuaweiDriver.matches(name) { return HuaweiDriver(name: name) }
         if PixelDriver.matches(name) { return PixelDriver(name: name) }
+        if RedmiDriver.matches(name) { return RedmiDriver(name: name) }
         if NoiseDriver.matches(name) { return NoiseDriver(name: name) }
         if let model = SamsungDriver.Model.detect(name) { return SamsungDriver(model: model) }
         return nil

@@ -303,3 +303,39 @@ import Testing
         #expect(PixelDriver.matches("Pixel Buds A-Series") && !PixelDriver.matches("Galaxy Buds4 Pro"))
     }
 }
+
+final class CaptureTransport: BudsTransport {
+    var written: [[UInt8]] = []
+    var connected = false
+    func write(_ bytes: [UInt8]) { written.append(bytes) }
+    func log(_ message: String) {}
+    func handshakeSucceeded() { connected = true }
+}
+
+@Suite struct RedmiTests {
+    @Test func saferPlusTablesMatchTheSpec() {
+        #expect(RedmiAuth.expTab[1] == 45 && RedmiAuth.expTab[128] == 0 && RedmiAuth.logTab[45] == 1 && RedmiAuth.logTab[0] == 128)
+        // First SAFER+ key bias vector (B2), as published with the cipher.
+        #expect(Array(RedmiAuth.bias[0].prefix(8)) == [0x46, 0x97, 0xB1, 0xBA, 0xA3, 0xB7, 0x10, 0x0A])
+        let r1 = RedmiAuth.response(to: Array(0..<16))
+        #expect(r1.count == 16 && r1 == RedmiAuth.response(to: Array(0..<16)) && r1 != RedmiAuth.response(to: Array(1...16)))
+    }
+
+    @Test func handshakeAndBattery() {
+        let d = RedmiDriver(name: "Redmi Buds 5 Pro")
+        let t = CaptureTransport()
+        d.transport = t
+        d.start()
+        #expect(t.written.first?.prefix(5) == [0xFE, 0xDC, 0xBA, 0xC4, 0x50])
+        // Buds send their own challenge (an earbuds request, type 0xC0) -> we answer as a response.
+        let challenge = [UInt8](repeating: 0x5A, count: 16)
+        d.receive(RedmiDriver.encode(type: 0xC0, op: 0x50, seq: 9, payload: [0x01] + challenge))
+        let answer = t.written.last!
+        #expect(answer[3] == 0x04 && answer[4] == 0x50 && Array(answer[10..<26]) == RedmiAuth.response(to: challenge))
+        #expect(t.connected)
+        // Battery pushed in a status report: left 80 charging, right 70, case unknown.
+        d.receive(RedmiDriver.encode(type: 0xC7, op: 0x0E, seq: 3, payload: [0x04, 0x00, 0x80 | 80, 70, 0xFF]))
+        #expect(d.state.batteryLeft == 80 && d.state.chargingLeft && d.state.batteryRight == 70 && d.state.batteryCase == nil)
+        #expect(RedmiDriver.matches("Redmi Buds 6 Pro") && !RedmiDriver(name: "Redmi Buds 6 Active").hasANC)
+    }
+}
