@@ -28,6 +28,8 @@ enum PreviewWindow {
             driver = SonyDriver(model: m)
         } else if let modelName, let m = NothingDriver.Model.detect(modelName) {
             driver = NothingDriver(model: m)
+        } else if let modelName, JBLDriver.matches(modelName) {
+            driver = JBLDriver(name: modelName)
         } else if let modelName, RedmiDriver.matches(modelName) {
             driver = RedmiDriver(name: modelName)
         } else if let modelName, PixelDriver.matches(modelName) {

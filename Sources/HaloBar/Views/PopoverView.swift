@@ -317,7 +317,7 @@ struct ConnectedView: View {
                 .animation(.snappy(duration: 0.22), value: state.noiseMode)
             }
 
-            if driver.family == .noise || driver.family == .pixel {
+            if driver.family == .noise || driver.family == .pixel || driver.family == .jbl {
                 // No vendor controls yet: explain, offer diagnostics, then the general settings.
                 ScrollView {
                     VStack(spacing: 10) {
@@ -435,6 +435,8 @@ struct LimitedSupportCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(session.driver.family == .pixel
                      ? "Battery works over Google's Fast Pair standard. Changing noise control needs your Google account's key for these buds, which only your phone has."
+                     : session.driver.family == .jbl
+                     ? "Battery works through the headset's Airoha chip. Noise control and EQ use JBL's own commands, which aren't documented yet."
                      : "Noise control, EQ and touch settings aren't available for \(session.driver.modelName) yet. Connection, switching and Auto Switch to Mac work.")
                     .font(.system(size: 12))
                     .fixedSize(horizontal: false, vertical: true)

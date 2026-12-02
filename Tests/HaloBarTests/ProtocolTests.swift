@@ -356,3 +356,17 @@ final class CaptureTransport: BudsTransport {
         #expect(d.state.noiseMode == .anc && d.state.ancLevel == 0)
     }
 }
+
+@Suite struct JBLCaptureTests {
+    @Test func parsesRealTune770NCReplies() {
+        // Replies captured from a real JBL TUNE770NC (Airoha AB156x) on its Airoha_APP channel.
+        let d = JBLDriver(name: "JBL TUNE770NC")
+        #expect(JBLDriver.frame(0x0CD6, [0x00]) == RealmeAir8CaptureTests.hex("05 5A 03 00 D6 0C 00"))
+        var buf = RealmeAir8CaptureTests.hex("05 5B 03 00 D6 0C 00 05 5D 05 00 D6 0C 00 00 5A 05 5C 06 00 01 09 05 00 00 01")
+            + [0x05, 0x5B, 0x0E, 0x00, 0x08, 0x1E, 0x00] + Array("ab156x_evb".utf8) + [0x00]
+        for (t, id, p) in JBLDriver.decode(&buf) { d.handle(t, id, p) }
+        #expect(d.state.batteryLeft == 90)
+        #expect(d.state.firmware?.hasPrefix("ab156x_evb") == true)
+        #expect(JBLDriver.matches("JBL TUNE770NC") && !JBLDriver.matches("realme Buds Air8"))
+    }
+}

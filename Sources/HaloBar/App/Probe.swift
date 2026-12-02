@@ -14,7 +14,12 @@ enum Probe {
         let out = args[i + 1]
         var lines: [String] = []
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        let targets = paired.filter { DeviceManager.driver(for: $0) != nil }
+        // Optional name filter after the file, e.g. --probe out.txt JBL, to inspect buds HaloBar doesn't support yet.
+        let filter = args.count > i + 2 ? args[i + 2].lowercased() : nil
+        let targets = paired.filter { d in
+            if let filter { return (d.name ?? "").lowercased().contains(filter) }
+            return DeviceManager.driver(for: d) != nil
+        }
         var pending = targets.count
         func finish() {
             try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
