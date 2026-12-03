@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import HaloBar
 
@@ -425,4 +426,19 @@ final class CaptureTransport: BudsTransport {
         d.setToggle(.volumeLimit, false)
         #expect(t.written.last == RealmeAir8CaptureTests.hex("05 5A 03 00 15 00 00"))
     }
+}
+
+@Test func updaterVersionCompare() {
+    #expect(Updater.isNewer("1.6.0", than: "1.5.3"))
+    #expect(Updater.isNewer("1.10.0", than: "1.9.9"))
+    #expect(!Updater.isNewer("1.5.3", than: "1.5.3"))
+    #expect(!Updater.isNewer("1.5", than: "1.5.0"))
+    #expect(!Updater.isNewer("1.4.9", than: "1.5.0"))
+}
+
+@Test func updaterParsesRelease() {
+    let json = #"{"tag_name":"v1.6.0","html_url":"https://github.com/x/HaloBar/releases/tag/v1.6.0","assets":[{"browser_download_url":"https://github.com/x/HaloBar/releases/download/v1.6.0/HaloBar-1.6.0.zip"}]}"#
+    let r = Updater.parse(Data(json.utf8))
+    #expect(r?.version == "1.6.0")
+    #expect(r?.zipURL.lastPathComponent == "HaloBar-1.6.0.zip")
 }

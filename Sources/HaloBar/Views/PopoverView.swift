@@ -43,6 +43,10 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 10) {
             HeaderView(manager: manager)
 
+            if let release = Updater.shared.available {
+                UpdateBanner(updater: Updater.shared, release: release)
+            }
+
             if let session = manager.session, session.status != .closed {
                 switch session.status {
                 case .connected:
@@ -419,11 +423,52 @@ struct FooterView: View {
         VStack(spacing: 0) {
             Divider().padding(.bottom, 4)
             MenuRow(title: "Bluetooth Settings…") { openBluetoothSettings() }
+            MenuRow(title: "About HaloBar") { showAbout() }
+            MenuRow(title: "Check for Updates…", trailing: "v\(Updater.currentVersion)") { Updater.shared.check() }
             MenuRow(title: "Quit HaloBar", trailing: "⌘Q") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
         .padding(.horizontal, -6)
     }
+}
+
+/// Standard macOS About window with a short description, supported brands, links and notes.
+func showAbout() {
+    let repo = "https://github.com/\(Updater.repo)"
+    let body = NSMutableAttributedString()
+    let center = NSMutableParagraphStyle()
+    center.alignment = .center
+    center.paragraphSpacing = 6
+    func add(_ text: String, bold: Bool = false, link: String? = nil, secondary: Bool = false) {
+        var attrs: [NSAttributedString.Key: Any] = [
+            .font: bold ? NSFont.boldSystemFont(ofSize: 11) : NSFont.systemFont(ofSize: 11),
+            .foregroundColor: secondary ? NSColor.secondaryLabelColor : NSColor.labelColor,
+            .paragraphStyle: center,
+        ]
+        if let link, let url = URL(string: link) { attrs[.link] = url }
+        body.append(NSAttributedString(string: text, attributes: attrs))
+    }
+    add("Phone-app controls for your earbuds and headphones, in the Mac menu bar: battery, noise control, EQ, touch controls, find my buds and Auto Switch to Mac.\n")
+    add("Supported brands\n", bold: true)
+    add("Samsung Galaxy · Realme · OnePlus · OPPO · Sony · Soundcore · Nothing / CMF · Huawei / Honor · Xiaomi / Redmi · JBL · Google Pixel · Noise (early)\n")
+    add("Good to know\n", bold: true)
+    add("Only the features your model supports are shown. Settings are written to your buds, so they also apply on your phone. Everything runs locally over Bluetooth; HaloBar collects no data and only goes online to check GitHub for updates.\n", secondary: true)
+    add(Updater.shared.installedWithBrew ? "Installed with Homebrew · " : "Installed directly · ", secondary: true)
+    add("Diagnostics log: ~/Library/Logs/HaloBar.log\n", secondary: true)
+    add("GitHub", link: repo)
+    add("  ·  ")
+    add("Release notes", link: repo + "/releases")
+    add("  ·  ")
+    add("Report an issue", link: repo + "/issues")
+    add("\n\nOpen source, MIT licensed. Not affiliated with any of the brands above.", secondary: true)
+
+    NSApp.activate(ignoringOtherApps: true)
+    NSApp.orderFrontStandardAboutPanel(options: [
+        .applicationName: "HaloBar",
+        .applicationVersion: Updater.currentVersion,
+        .version: "Requires macOS 14 or later",
+        .credits: body,
+    ])
 }
 
 func openBluetoothSettings() {
@@ -464,5 +509,44 @@ struct LimitedSupportCard: View {
                 .controlSize(.small)
             }
         }
+    }
+}
+
+/// "HaloBar x.y is available" card at the top of the panel.
+struct UpdateBanner: View {
+    let updater: Updater
+    let release: Updater.Release
+    @Environment(\.budsTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(theme.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("HaloBar \(release.version) is available").font(.system(size: 12, weight: .semibold))
+                Group {
+                    switch updater.phase {
+                    case .installing(let text): Text(text)
+                    case .failed(let text): Text(text).foregroundStyle(.orange)
+                    case .idle:
+                        Text(updater.installedWithBrew ? "Updates with Homebrew" : "You have \(Updater.currentVersion)")
+                    }
+                }
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                Button("What's new") { NSWorkspace.shared.open(release.pageURL) }
+                    .buttonStyle(.link).font(.system(size: 10.5))
+            }
+            Spacer(minLength: 4)
+            if case .installing = updater.phase {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Update") { updater.install() }
+                    .buttonStyle(.borderedProminent).controlSize(.small)
+            }
+        }
+        .padding(10)
+        .background(theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

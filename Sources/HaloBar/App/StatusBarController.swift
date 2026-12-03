@@ -207,6 +207,7 @@ final class StatusBarController: NSObject {
 
     func open() {
         manager.ensureSession()
+        Updater.shared.checkIfStale()
         manager.refresh()
         manager.session?.driver.refresh()
         manager.panelVisible = true
@@ -251,6 +252,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--probe") }) else { return }
         controller = StatusBarController(manager: DeviceManager.shared)
+        Updater.shared.start()
+        if CommandLine.arguments.contains("--about") {
+            DispatchQueue.main.async { showAbout() }
+            // Diagnostics: --about <png> saves the About window.
+            if let i = CommandLine.arguments.firstIndex(of: "--about"), CommandLine.arguments.count > i + 1 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    guard let view = NSApp.windows.first(where: { $0.isVisible && !($0 is MenuPanel) && !$0.className.contains("StatusBar") })?.contentView,
+                          let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+                }
+            }
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--race-query"), CommandLine.arguments.count > i + 1 {
             // Read-only RACE queries over the live JBL session: ID:PAYLOAD,ID:PAYLOAD (hex).
             let list = CommandLine.arguments[i + 1]
