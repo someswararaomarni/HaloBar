@@ -1,3 +1,4 @@
+import IOBluetooth
 import AppKit
 import Observation
 import SwiftUI
@@ -376,7 +377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if CommandLine.arguments.contains("--radar-test") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { SignalTracker.shared.start() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 14) { SignalTracker.shared.stop() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { SignalTracker.shared.stop() }
         }
         if CommandLine.arguments.contains("--about") {
             DispatchQueue.main.async { showAbout() }

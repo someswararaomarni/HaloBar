@@ -19,7 +19,7 @@ final class SignalTracker: ObservableObject {
         guard timer == nil else { return }
         history = []
         rssi = nil
-        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.sample() }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in self?.sample() }
         sample()
     }
 
@@ -33,10 +33,56 @@ final class SignalTracker: ObservableObject {
     private func sample() {
         // The panel's views stay alive while it is hidden; don't poll then.
         guard DeviceManager.shared.panelVisible || CommandLine.arguments.contains("--radar-test") else { return }
-        guard let device = DeviceManager.shared.session?.device, device.isConnected() else { rssi = nil; return }
-        let raw = Int(device.rawRSSI())
-        guard raw != 127, raw < 0 else { return }   // 127 = not available yet
-        let smoothed = rssi.map { $0 * 0.7 + Double(raw) * 0.3 } ?? Double(raw)
+        guard let device = DeviceManager.shared.session?.device, device.isConnected(), !reading else { return }
+        // IOBluetoothDevice.rawRSSI() is a cached value that rarely changes; the Bluetooth system report
+        // carries a fresh reading for each connected device, so ask it (takes well under 0.1 s).
+        reading = true
+        let address = (device.addressString ?? "").replacingOccurrences(of: "-", with: ":").uppercased()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let live = Self.reportRSSI(address: address)
+            DispatchQueue.main.async {
+                self.reading = false
+                let raw = live ?? Int(device.rawRSSI())
+                guard raw != 127, raw < 0 else { return }   // 127 = not available yet
+                self.add(raw)
+            }
+        }
+    }
+
+    private var reading = false
+
+    static func reportRSSI(address: String) -> Int? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        p.arguments = ["SPBluetoothDataType", "-json", "-detailLevel", "basic"]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return parseRSSI(data, address: address)
+    }
+
+    /// The RSSI of the connected device with this address in `system_profiler SPBluetoothDataType -json`.
+    static func parseRSSI(_ data: Data, address: String) -> Int? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let sections = root["SPBluetoothDataType"] as? [[String: Any]] else { return nil }
+        for section in sections {
+            for entry in section["device_connected"] as? [[String: Any]] ?? [] {
+                for (_, value) in entry {
+                    guard let info = value as? [String: Any],
+                          (info["device_address"] as? String)?.uppercased() == address,
+                          let r = (info["device_rssi"] as? String).flatMap({ Int($0) }) else { continue }
+                    return r
+                }
+            }
+        }
+        return nil
+    }
+
+    private func add(_ raw: Int) {
+        let smoothed = rssi.map { $0 * 0.6 + Double(raw) * 0.4 } ?? Double(raw)
         rssi = smoothed
         if CommandLine.arguments.contains("--radar-test") { LogFile.append("radar raw=\(raw) smoothed=\(Int(smoothed)) trend=\(trend)") }
         history.append((.now, smoothed))

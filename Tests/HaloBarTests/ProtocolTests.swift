@@ -522,3 +522,11 @@ final class CaptureTransport: BudsTransport {
         .map { abs($0.timeIntervalSince(now) / 3600 - 3) < 0.01 } == true)
     #expect(BatteryHistory.duration(3 * 3600 + 20 * 60) == "3 h 20 min")
 }
+
+@Test func radarReadsConnectedDeviceRSSI() {
+    let json = #"{"SPBluetoothDataType":[{"device_connected":[{"realme Buds Air8":{"device_address":"60:55:56:F9:83:DD","device_rssi":"-61"}}],"device_not_connected":[{"JBL":{"device_address":"84:D3:52:7C:E9:3A","device_rssi":"-35"}}]}]}"#
+    #expect(SignalTracker.parseRSSI(Data(json.utf8), address: "60:55:56:F9:83:DD") == -61)
+    #expect(SignalTracker.parseRSSI(Data(json.utf8), address: "84:D3:52:7C:E9:3A") == nil)   // not connected
+    #expect(SignalTracker.label(-45) == "Very close")
+    #expect(SignalTracker.label(-80) == "Further away")
+}
