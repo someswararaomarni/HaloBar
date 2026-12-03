@@ -120,6 +120,7 @@ final class BatteryHistory {
     struct WidgetSnapshot: Codable {
         var name: String?
         var brand: String?
+        var accent: String?   // custom colour picked in HaloBar, hex
         var connected: Bool
         var left: Int?, right: Int?, caseLevel: Int?
         var chargingLeft = false, chargingRight = false, chargingCase = false
@@ -138,7 +139,8 @@ final class BatteryHistory {
             ?? WidgetSnapshot(connected: false, updated: .now)
         if let session {
             let s = session.driver.state
-            snap = WidgetSnapshot(name: session.driver.modelName, brand: ThemeBrand.of(family: session.driver.family, name: session.driver.modelName).map { "\($0)" }, connected: true,
+            snap = WidgetSnapshot(name: session.driver.modelName, brand: ThemeBrand.of(family: session.driver.family, name: session.driver.modelName).map { "\($0)" },
+                                  accent: UserDefaults.standard.string(forKey: "accent.\(session.address)"), connected: true,
                                   left: s.batteryLeft, right: s.batteryRight, caseLevel: s.batteryCase,
                                   chargingLeft: s.chargingLeft, chargingRight: s.chargingRight, chargingCase: s.chargingCase,
                                   headphones: session.driver.isHeadphones, noise: s.noiseMode?.shortTitle,
@@ -149,7 +151,7 @@ final class BatteryHistory {
         } else {
             snap.connected = false   // keep the last known levels, greyed out
         }
-        let key = "\(snap.connected)\(snap.left ?? -1)\(snap.right ?? -1)\(snap.caseLevel ?? -1)\(snap.noise ?? "")\(snap.chargingLeft)\(snap.chargingRight)"
+        let key = "\(snap.connected)\(snap.accent ?? "")\(snap.left ?? -1)\(snap.right ?? -1)\(snap.caseLevel ?? -1)\(snap.noise ?? "")\(snap.chargingLeft)\(snap.chargingRight)"
         guard key != lastWidgetKey else { return }
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601

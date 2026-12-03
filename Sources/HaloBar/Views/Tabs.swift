@@ -190,6 +190,10 @@ struct DeviceTab: View {
     @AppStorage("showPercent") private var showPercent = true
     @AppStorage("lowBatteryAlerts") private var lowBatteryAlerts = true
     @AppStorage("showLog") private var showLog = false
+    @AppStorage("menuBarStyle") private var menuBarStyle: MenuBarStyle = .buds
+    @AppStorage("connectAnimation") private var connectAnimation = true
+    @AppStorage("smartBatteryAlerts") private var smartAlerts = true
+    @AppStorage private var accentHex: String
     @AppStorage private var finishRaw: String
     @AppStorage("palette") private var palette: PaletteChoice = .brand
     @AppStorage("glass") private var glass: GlassStyle = .frosted
@@ -201,6 +205,20 @@ struct DeviceTab: View {
     init(session: BudsSession) {
         self.session = session
         _finishRaw = AppStorage(wrappedValue: session.driver.defaultLook.finish.rawValue, "finish.\(session.address)")
+        _accentHex = AppStorage(wrappedValue: "", "accent.\(session.address)")
+    }
+
+    private var accentBinding: Binding<Color> {
+        Binding(
+            get: {
+                guard let v = UInt32(accentHex, radix: 16) else { return Color.accentColor }
+                return Color(red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+            },
+            set: { c in
+                guard let n = NSColor(c).usingColorSpace(.sRGB) else { return }
+                let v = UInt32(n.redComponent * 255) << 16 | UInt32(n.greenComponent * 255) << 8 | UInt32(n.blueComponent * 255)
+                accentHex = String(format: "%06X", v)
+            })
     }
 
     var body: some View {
@@ -274,6 +292,21 @@ struct DeviceTab: View {
                             ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) }
                         }
                     }
+                    if palette == .brand {
+                        HStack {
+                            Text("Accent colour").font(.system(size: 12))
+                            Spacer()
+                            if !accentHex.isEmpty {
+                                Button("Brand") { accentHex = "" }.controlSize(.small)
+                            }
+                            ColorPicker("", selection: accentBinding, supportsOpacity: false).labelsHidden()
+                        }
+                    }
+                    LabeledPicker(title: "Menu bar") {
+                        Picker("", selection: $menuBarStyle) {
+                            ForEach(MenuBarStyle.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
                     HStack {
                         Text("Buds colour").font(.system(size: 12))
                         Spacer()
@@ -287,6 +320,15 @@ struct DeviceTab: View {
                     InfoRow(title: "Model", value: driver.modelName)
                     InfoRow(title: "Address", value: session.address)
                     if let fw = state.firmware { InfoRow(title: "Firmware", value: fw) }
+                    Button {
+                        ModelReport.open(session)
+                    } label: {
+                        Label("Report how this model works", systemImage: "checkmark.bubble")
+                            .font(.system(size: 12))
+                    }
+                    .buttonStyle(.link)
+                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
 
@@ -295,6 +337,10 @@ struct DeviceTab: View {
                     SwitchRow(title: "Open at Login", isOn: launchAtLogin.isOn) { launchAtLogin.set($0) }
                     SwitchRow(title: "Battery in Menu Bar", isOn: showPercent) { showPercent = $0 }
                     SwitchRow(title: "Low Battery Alerts", isOn: lowBatteryAlerts) { lowBatteryAlerts = $0 }
+                    SwitchRow(title: "Smart Battery Alerts", caption: "Fully charged, and a reminder to charge the case in the evening",
+                              isOn: smartAlerts) { smartAlerts = $0 }
+                    SwitchRow(title: "Connect Animation", caption: "Buds fly out of the case when they connect",
+                              isOn: connectAnimation) { connectAnimation = $0 }
                     DisclosureGroup(isExpanded: $showLog) {
                         VStack(alignment: .leading, spacing: 6) {
                             ScrollView {

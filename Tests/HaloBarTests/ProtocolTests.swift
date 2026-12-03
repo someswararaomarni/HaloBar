@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import HaloBar
@@ -464,4 +465,18 @@ final class CaptureTransport: BudsTransport {
         BatteryHistory.Sample(t: t0.addingTimeInterval(7200), l: 10, r: 10),   // 2 h gap: not counted
     ]
     #expect(BatteryHistory.health(samples).fullChargeHours == nil)
+}
+
+@Test func customAccentPairs() {
+    let dark = AccentColors.from(0x1A237E)       // deep blue: white text, lifted for Dark Mode
+    #expect(dark.onLight == 0xFFFFFF)
+    #expect(dark.dark != dark.light)
+    let pale = AccentColors.from(0xFFEB3B)       // yellow: dark text
+    #expect(pale.onLight == 0x111111)
+}
+
+@Test func menuBarRingDraws() {
+    let image = MenuBarStyle.ring(level: 60, charging: false)
+    #expect(image.size == NSSize(width: 18, height: 18))
+    #expect(image.cgImage(forProposedRect: nil, context: nil, hints: nil) != nil)
 }

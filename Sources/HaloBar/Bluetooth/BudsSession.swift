@@ -18,7 +18,9 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
 
     let device: IOBluetoothDevice
     let driver: BudsDriver
-    var status: Status = .connecting
+    var status: Status = .connecting {
+        didSet { if status == .connected, oldValue != .connected { Buds3D.flyOutPending = Date() } }
+    }
     var logLines: [String] = []
 
     @ObservationIgnored private var channel: IOBluetoothRFCOMMChannel?

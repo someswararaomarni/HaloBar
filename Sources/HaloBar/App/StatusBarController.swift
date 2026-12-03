@@ -115,12 +115,28 @@ final class StatusBarController: NSObject {
     private func updateLabel() {
         guard let button = statusItem.button else { return }
         let connected = manager.session?.status == .connected
-        let image = NSImage(systemSymbolName: connected ? "earbuds" : "earbuds.case", accessibilityDescription: "HaloBar")
+        let state = manager.session?.driver.state
+        let headphones = manager.session?.driver.isHeadphones ?? false
+        let level = connected ? state?.lowestBudBattery : nil
+        let style = MenuBarStyle.current
+        let showPercent = UserDefaults.standard.object(forKey: "showPercent") as? Bool ?? true
+
+        var image: NSImage?
+        switch style {
+        case .buds:
+            image = NSImage(systemSymbolName: headphones ? "headphones" : (connected ? "earbuds" : "earbuds.case"), accessibilityDescription: "HaloBar")
+        case .caseIcon:
+            image = NSImage(systemSymbolName: headphones ? "headphones" : "earbuds.case.fill", accessibilityDescription: "HaloBar")
+        case .ring:
+            image = MenuBarStyle.ring(level: level, charging: (state?.chargingLeft ?? false) || (state?.chargingRight ?? false))
+        case .percent:
+            image = level == nil ? NSImage(systemSymbolName: "earbuds.case", accessibilityDescription: "HaloBar") : nil
+        }
         image?.isTemplate = true
         button.image = image
-        let showPercent = UserDefaults.standard.object(forKey: "showPercent") as? Bool ?? true
-        if showPercent, connected, let level = manager.session?.driver.state.lowestBudBattery {
-            button.title = " \(level)%"
+        let wantsText = style == .percent || (showPercent && style != .ring)
+        if wantsText, let level {
+            button.title = image == nil ? "\(level)%" : " \(level)%"
             button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         } else {
             button.title = ""
@@ -132,6 +148,7 @@ final class StatusBarController: NSObject {
         withObservationTracking {
             _ = manager.session?.status
             _ = manager.session?.driver.state.lowestBudBattery
+            _ = manager.session?.driver.state.chargingLeft
         } onChange: { [weak self] in
             DispatchQueue.main.async {
                 self?.updateLabel()
@@ -203,8 +220,61 @@ final class StatusBarController: NSObject {
     // MARK: Panel
 
     @objc private func toggle() {
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+            close()
+            showQuickMenu()
+            return
+        }
         panel.isVisible ? close() : open()
     }
+
+    // MARK: Right-click menu
+
+    private func showQuickMenu() {
+        let menu = NSMenu()
+        let session = manager.session?.status == .connected ? manager.session : nil
+        if let session {
+            let s = session.driver.state
+            var title = session.driver.modelName
+            if session.driver.isHeadphones, let b = s.batteryLeft ?? s.batteryRight {
+                title += "  ·  \(b)%"
+            } else {
+                let parts = [("L", s.batteryLeft), ("R", s.batteryRight), ("Case", s.batteryCase)].compactMap { n, v in v.map { "\(n) \($0)%" } }
+                if !parts.isEmpty { title += "  ·  " + parts.joined(separator: "  ") }
+            }
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").isEnabled = false
+            let modes = session.driver.capabilities.noiseModes
+            if !modes.isEmpty {
+                menu.addItem(.separator())
+                for mode in modes {
+                    let item = menu.addItem(withTitle: mode.title, action: #selector(menuNoise(_:)), keyEquivalent: "")
+                    item.target = self
+                    item.representedObject = mode.rawValue
+                    item.state = s.noiseMode == mode ? .on : .off
+                    item.image = NSImage(systemSymbolName: mode.macSymbol, accessibilityDescription: nil)
+                }
+            }
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Disconnect", action: #selector(menuDisconnect), keyEquivalent: "").target = self
+        } else if let target = manager.autoSwitchTarget {
+            menu.addItem(withTitle: "Connect \(target.name)", action: #selector(menuConnect), keyEquivalent: "").target = self
+        } else {
+            menu.addItem(withTitle: "No buds paired", action: nil, keyEquivalent: "").isEnabled = false
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Open HaloBar", action: #selector(menuOpen), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Quit HaloBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    @objc private func menuNoise(_ item: NSMenuItem) {
+        if let raw = item.representedObject as? String, let mode = NoiseMode(rawValue: raw) { manager.session?.driver.setNoiseMode(mode) }
+    }
+    @objc private func menuConnect() { Commands.connect() }
+    @objc private func menuDisconnect() { Commands.disconnect() }
+    @objc private func menuOpen() { open() }
 
     func open() {
         manager.ensureSession()
@@ -361,5 +431,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         controller?.open()
         return false
+    }
+}
+
+/// How HaloBar looks in the menu bar.
+enum MenuBarStyle: String, CaseIterable, Identifiable {
+    case buds, caseIcon, ring, percent
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .buds: "Earbuds"
+        case .caseIcon: "Case"
+        case .ring: "Battery ring"
+        case .percent: "Percentage only"
+        }
+    }
+    static var current: MenuBarStyle {
+        MenuBarStyle(rawValue: UserDefaults.standard.string(forKey: "menuBarStyle") ?? "") ?? .buds
+    }
+
+    /// A small ring filled to the battery level, with a bolt while charging.
+    static func ring(level: Int?, charging: Bool) -> NSImage {
+        NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            let r = rect.insetBy(dx: 2, dy: 2)
+            let track = NSBezierPath(ovalIn: r)
+            track.lineWidth = 2
+            NSColor.black.withAlphaComponent(0.3).setStroke()
+            track.stroke()
+            if let level {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: NSPoint(x: r.midX, y: r.midY), radius: r.width / 2,
+                              startAngle: 90, endAngle: 90 - 360 * CGFloat(level) / 100, clockwise: true)
+                arc.lineWidth = 2.4
+                arc.lineCapStyle = .round
+                NSColor.black.setStroke()
+                arc.stroke()
+            }
+            let glyph = charging ? "bolt.fill" : "earbuds"
+            if let g = NSImage(systemSymbolName: glyph, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 7, weight: .bold)) {
+                let s = g.size
+                g.draw(in: NSRect(x: rect.midX - s.width / 2, y: rect.midY - s.height / 2, width: s.width, height: s.height))
+            }
+            return true
+        }
     }
 }

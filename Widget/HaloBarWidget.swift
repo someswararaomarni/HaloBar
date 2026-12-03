@@ -7,6 +7,7 @@ import WidgetKit
 struct Snapshot: Codable {
     var name: String?
     var brand: String?
+    var accent: String?
     var connected: Bool
     var left: Int?, right: Int?, caseLevel: Int?
     var chargingLeft = false, chargingRight = false, chargingCase = false
@@ -41,6 +42,14 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         completion(Timeline(entries: [Entry(date: .now, snap: Snapshot.load())], policy: .after(.now.addingTimeInterval(900))))
     }
+}
+
+func accent(_ s: Snapshot) -> Color {
+    if let hex = s.accent, let v = UInt32(hex, radix: 16) {
+        let c = NSColor(srgbRed: CGFloat(v >> 16 & 0xFF) / 255, green: CGFloat(v >> 8 & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+        return Color(nsColor: c)
+    }
+    return accent(s.brand)
 }
 
 func accent(_ brand: String?) -> Color {
@@ -87,7 +96,7 @@ struct BatteryView: View {
 
     var body: some View {
         if let s = entry.snap {
-            let tint = accent(s.brand)
+            let tint = accent(s)
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 5) {

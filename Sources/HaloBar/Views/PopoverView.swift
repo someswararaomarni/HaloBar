@@ -36,7 +36,9 @@ struct PopoverView: View {
     private var theme: BudsTheme {
         let family = manager.session?.driver.family ?? manager.devices.first?.family
         let name = manager.session?.driver.modelName ?? manager.devices.first?.name
-        return BudsTheme.make(brand: ThemeBrand.of(family: family, name: name), palette: palette, glass: glass)
+        let address = manager.session?.address ?? manager.devices.first?.id
+        return BudsTheme.make(brand: ThemeBrand.of(family: family, name: name), palette: palette, glass: glass,
+                              custom: AccentColors.custom(for: address))
     }
 
     var body: some View {
@@ -176,7 +178,7 @@ struct HeroView<Bottom: View>: View {
         var look = driver.defaultLook
         look.finish = Finish(rawValue: finishRaw) ?? look.finish
         return VStack(spacing: 4) {
-            BudsSceneView(look: look, spinning: spinning,
+            BudsSceneView(look: look, spinning: spinning, connected: state != nil && !faded,
                           leftDimmed: state?.wearLeft == .inCase,
                           rightDimmed: state?.wearRight == .inCase,
                           caseCharging: state?.chargingCase ?? false)

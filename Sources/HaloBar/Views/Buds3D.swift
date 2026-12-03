@@ -307,11 +307,13 @@ enum Buds3D {
         let left = bud(look)
         left.name = "left"
         let leftHolder = SCNNode()
+        leftHolder.name = "leftHolder"
         leftHolder.position = SCNVector3(-2.45, 0.05, 0)
         leftHolder.addChildNode(left)
         let right = bud(look)
         right.name = "right"
         let rightHolder = SCNNode()
+        rightHolder.name = "rightHolder"
         rightHolder.position = SCNVector3(2.45, 0.05, 0)
         rightHolder.eulerAngles = SCNVector3(0, CGFloat.pi, 0)
         rightHolder.addChildNode(right)
@@ -381,6 +383,32 @@ enum Buds3D {
         }
     }
 
+    /// Set when buds connect; the next 3D view shown within a few minutes plays the fly-out once.
+    static var flyOutPending: Date?
+
+    /// The buds rise out of the case and glide to their places, like opening the lid on a phone.
+    static func playFlyOut(_ scene: SCNScene) {
+        guard UserDefaults.standard.object(forKey: "connectAnimation") as? Bool ?? true else { return }
+        let box = scene.rootNode.childNode(withName: "case", recursively: true)
+        for (name, side) in [("leftHolder", -1.0), ("rightHolder", 1.0)] {
+            guard let h = scene.rootNode.childNode(withName: name, recursively: true) else { continue }
+            let home = h.position
+            h.position = SCNVector3(0.0, -0.1, 0)
+            h.scale = SCNVector3(0.35, 0.35, 0.35)
+            h.opacity = 0
+            let rise = SCNAction.group([.move(to: SCNVector3(side * 0.5, 1.15, 0.3), duration: 0.45),
+                                        .fadeIn(duration: 0.25), .scale(to: 0.8, duration: 0.45)])
+            rise.timingMode = .easeOut
+            let glide = SCNAction.group([.move(to: home, duration: 0.55), .scale(to: 1, duration: 0.55)])
+            glide.timingMode = .easeInEaseOut
+            h.runAction(.sequence([.wait(duration: 0.15 + (side > 0 ? 0.12 : 0)), rise, glide]))
+        }
+        if let box {
+            let pop = SCNAction.sequence([.scale(to: 0.98, duration: 0.12), .scale(to: 0.92, duration: 0.25)])
+            box.runAction(pop)
+        }
+    }
+
     static func setDimmed(_ scene: SCNScene, name: String, _ dim: Bool) {
         guard let n = scene.rootNode.childNode(withName: name, recursively: true) else { return }
         SCNTransaction.begin()
@@ -403,6 +431,7 @@ enum Buds3D {
 struct BudsSceneView: NSViewRepresentable {
     let look: BudsLook
     let spinning: Bool
+    var connected = false
     var leftDimmed = false
     var rightDimmed = false
     var caseCharging = false
@@ -432,6 +461,10 @@ struct BudsSceneView: NSViewRepresentable {
             context.coordinator.look = look
         }
         guard let scene = v.scene else { return }
+        if connected, !look.headphones, let at = Buds3D.flyOutPending, Date().timeIntervalSince(at) < 300 {
+            Buds3D.flyOutPending = nil
+            Buds3D.playFlyOut(scene)
+        }
         Buds3D.setSpinning(scene, spinning)
         Buds3D.setDimmed(scene, name: "left", leftDimmed)
         Buds3D.setDimmed(scene, name: "right", rightDimmed)

@@ -70,7 +70,7 @@ struct BudsTheme {
     /// Nothing-style look: dot-grid cards and dot-matrix section titles with a red dot.
     var dotted = false
 
-    static func make(brand: ThemeBrand?, palette: PaletteChoice, glass: GlassStyle) -> BudsTheme {
+    static func make(brand: ThemeBrand?, palette: PaletteChoice, glass: GlassStyle, custom: UInt32? = nil) -> BudsTheme {
         // Liquid Glass shows more of what's behind it, so cards get lighter; Solid gets slightly firmer cards.
         let baseAlpha: (CGFloat, CGFloat) = switch glass.effective {
         case .liquid: (0.035, 0.06)
@@ -80,6 +80,15 @@ struct BudsTheme {
         let cardBase = dynamicColor(light: NSColor(white: 0, alpha: baseAlpha.0), dark: NSColor(white: 1, alpha: baseAlpha.1))
         let control = dynamicColor(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.12))
 
+        if palette == .brand, let custom {
+            let c = AccentColors.from(custom)
+            return BudsTheme(
+                accent: dynamicColor(light: rgb(c.light), dark: rgb(c.dark)),
+                onAccent: dynamicColor(light: rgb(c.onLight), dark: rgb(c.onDark)),
+                cardBase: cardBase,
+                cardTint: dynamicColor(light: rgb(c.light, 0.05), dark: rgb(c.dark, 0.07)),
+                control: dynamicColor(light: rgb(c.light, 0.10), dark: rgb(c.dark, 0.16)))
+        }
         guard palette == .brand, let brand else {
             return BudsTheme(accent: .accentColor, onAccent: .white, cardBase: cardBase, cardTint: .clear, control: control)
         }
@@ -105,6 +114,26 @@ struct BudsTheme {
 /// Accent colours for one mode pair: a deeper tone for Light, a lifted one for Dark, and the text colour on each.
 struct AccentColors {
     let light: UInt32, dark: UInt32, onLight: UInt32, onDark: UInt32
+
+    /// A full pair from one picked colour: the colour itself for Light, a lifted tone for Dark,
+    /// and white or near-black text depending on which reads better.
+    static func from(_ hex: UInt32) -> AccentColors {
+        let r = Double(hex >> 16 & 0xFF), g = Double(hex >> 8 & 0xFF), b = Double(hex & 0xFF)
+        func lift(_ v: Double) -> UInt32 { UInt32(min(255, v + (255 - v) * 0.3)) }
+        let dark = lift(r) << 16 | lift(g) << 8 | lift(b)
+        func on(_ h: UInt32) -> UInt32 {
+            let l = 0.299 * Double(h >> 16 & 0xFF) + 0.587 * Double(h >> 8 & 0xFF) + 0.114 * Double(h & 0xFF)
+            return l > 160 ? 0x111111 : 0xFFFFFF
+        }
+        _ = (r, g, b)
+        return AccentColors(light: hex, dark: dark, onLight: on(hex), onDark: on(dark))
+    }
+
+    /// Custom colour saved for one pair of buds, if any.
+    static func custom(for address: String?) -> UInt32? {
+        guard let address, let s = UserDefaults.standard.string(forKey: "accent.\(address)") else { return nil }
+        return UInt32(s, radix: 16)
+    }
 }
 
 /// Which brand's colours the popover wears.

@@ -32,6 +32,8 @@ final class DeviceManager: NSObject {
     @ObservationIgnored private var disconnectNotes: [String: IOBluetoothUserNotification] = [:]
     @ObservationIgnored private var batteryTimer: Timer?
     @ObservationIgnored private var lowBatteryAlerted = false
+    @ObservationIgnored private var wasCharging = false
+    @ObservationIgnored private var chargedAlerted = false
     @ObservationIgnored private var autoSwitcher: AutoSwitcher?
 
     /// The buds "Auto switch to Mac" acts on: the last ones used here, else the first paired.
@@ -59,6 +61,7 @@ final class DeviceManager: NSObject {
         }
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.checkLowBattery()
+            if let s = self?.session, s.status == .connected { self?.checkSmartAlerts(s) }
             if !previewing { self?.ensureSession() }
         }
     }
@@ -199,5 +202,34 @@ final class DeviceManager: NSObject {
         } else if level >= 30 {
             lowBatteryAlerted = false
         }
+    }
+
+    /// "Fully charged" once the buds reach 100 % while charging, and an evening nudge when the case is low.
+    private func checkSmartAlerts(_ session: BudsSession) {
+        guard UserDefaults.standard.object(forKey: "smartBatteryAlerts") as? Bool ?? true else { return }
+        let s = session.driver.state
+        let charging = s.chargingLeft || s.chargingRight
+        let levels = [s.batteryLeft, s.batteryRight].compactMap { $0 }
+        if charging, !levels.isEmpty, levels.allSatisfy({ $0 >= 100 }), wasCharging, !chargedAlerted {
+            chargedAlerted = true
+            notify("charged", "\(session.driver.modelName) fully charged", "Both earbuds are at 100%.")
+        }
+        if !charging { chargedAlerted = false }
+        wasCharging = charging
+
+        let hour = Calendar.current.component(.hour, from: .now)
+        let today = Date.now.formatted(.iso8601.year().month().day())
+        if let c = s.batteryCase, c <= 25, !s.chargingCase, hour >= 19,
+           UserDefaults.standard.string(forKey: "caseReminderDay") != today {
+            UserDefaults.standard.set(today, forKey: "caseReminderDay")
+            notify("case", "Charge your case tonight", "The \(session.driver.modelName) case is at \(c)%, so charge it before tomorrow.")
+        }
+    }
+
+    private func notify(_ id: String, _ title: String, _ body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }
