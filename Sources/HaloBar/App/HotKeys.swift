@@ -19,6 +19,7 @@ enum HotKeys {
         Shortcut(id: 3, title: "Connect / disconnect", keyCode: kVK_ANSI_C, key: "C") { Commands.toggleConnection() },
         Shortcut(id: 4, title: "Noise Cancelling", keyCode: kVK_ANSI_A, key: "A") { Commands.setNoise(.anc) },
         Shortcut(id: 5, title: "Transparency", keyCode: kVK_ANSI_T, key: "T") { Commands.setNoise(.ambient) },
+        Shortcut(id: 6, title: "Send to phone", keyCode: kVK_ANSI_P, key: "P") { Commands.sendToPhone() },
     ]
 
     private static var refs: [EventHotKeyRef] = []

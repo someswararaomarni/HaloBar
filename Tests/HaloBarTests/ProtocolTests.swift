@@ -508,3 +508,17 @@ final class CaptureTransport: BudsTransport {
     #expect(merged.count == 2)
     #expect(merged.first { $0.name == "Magic Mouse" }?.charging == true)
 }
+
+@Test func forecastFromRecentDrain() {
+    let now = Date(timeIntervalSince1970: 100_000)
+    // Last hour: 10 % per hour.
+    let samples = (0...6).map { i in
+        BatteryHistory.Sample(t: now.addingTimeInterval(Double(i - 6) * 600), l: 60 - Int(Double(i) * 10 / 6), r: 70)
+    }
+    let until = BatteryHistory.forecast(samples, level: 50, now: now, fallbackRate: nil)
+    #expect(until.map { abs($0.timeIntervalSince(now) / 3600 - 4.5) < 0.3 } == true)   // 45 % left at 10 %/h
+    #expect(BatteryHistory.forecast([], level: 50, now: now, fallbackRate: nil) == nil)
+    #expect(BatteryHistory.forecast([], level: 50, now: now, fallbackRate: 15)
+        .map { abs($0.timeIntervalSince(now) / 3600 - 3) < 0.01 } == true)
+    #expect(BatteryHistory.duration(3 * 3600 + 20 * 60) == "3 h 20 min")
+}

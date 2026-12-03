@@ -143,6 +143,33 @@ final class StatusBarController: NSObject {
         }
     }
 
+    private var wasConnected = false
+    private var lowPulsed = false
+
+    /// Gentle pulse of the menu bar icon: once on connect, three times when a battery gets low.
+    private func pulseIcon(times: Int) {
+        guard let button = statusItem.button, times > 0 else { return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.28
+            button.animator().alphaValue = 0.25
+        }) {
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.28
+                button.animator().alphaValue = 1
+            }) { [weak self] in self?.pulseIcon(times: times - 1) }
+        }
+    }
+
+    private func animateIfNeeded() {
+        let connected = manager.session?.status == .connected
+        if connected, !wasConnected { pulseIcon(times: 2) }
+        wasConnected = connected
+        if let level = manager.session?.driver.state.lowestBudBattery, connected {
+            if level <= 15, !lowPulsed { lowPulsed = true; pulseIcon(times: 3) }
+            if level >= 30 { lowPulsed = false }
+        }
+    }
+
     /// Re-renders the label whenever the connection status or battery it shows changes.
     private func observeLabel() {
         withObservationTracking {
@@ -152,6 +179,7 @@ final class StatusBarController: NSObject {
         } onChange: { [weak self] in
             DispatchQueue.main.async {
                 self?.updateLabel()
+                self?.animateIfNeeded()
                 self?.observeLabel()
             }
         }
@@ -255,6 +283,9 @@ final class StatusBarController: NSObject {
                 }
             }
             menu.addItem(.separator())
+            let phone = menu.addItem(withTitle: "Send to Phone", action: #selector(menuPhone), keyEquivalent: "")
+            phone.target = self
+            phone.image = NSImage(systemSymbolName: "iphone.and.arrow.forward", accessibilityDescription: nil)
             menu.addItem(withTitle: "Disconnect", action: #selector(menuDisconnect), keyEquivalent: "").target = self
         } else if let target = manager.autoSwitchTarget {
             menu.addItem(withTitle: "Connect \(target.name)", action: #selector(menuConnect), keyEquivalent: "").target = self
@@ -274,6 +305,7 @@ final class StatusBarController: NSObject {
     }
     @objc private func menuConnect() { Commands.connect() }
     @objc private func menuDisconnect() { Commands.disconnect() }
+    @objc private func menuPhone() { Commands.sendToPhone() }
     @objc private func menuOpen() { open() }
 
     func open() {

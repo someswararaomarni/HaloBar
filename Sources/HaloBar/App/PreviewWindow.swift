@@ -48,6 +48,13 @@ enum PreviewWindow {
         s.batteryLeft = 86; s.batteryRight = 81; s.batteryCase = 54
         s.chargingCase = true
         s.wearLeft = .wearing; s.wearRight = .wearing
+        // --wear out,case (left,right) and --charging-left preview the 3D reactions.
+        if let w = args.firstIndex(of: "--wear"), args.count > w + 1 {
+            let parts = args[w + 1].split(separator: ",").map(String.init)
+            func wear(_ v: String) -> WearState { v == "out" ? .outOfEar : v == "case" ? .inCase : .wearing }
+            if parts.count == 2 { s.wearLeft = wear(parts[0]); s.wearRight = wear(parts[1]) }
+        }
+        if args.contains("--charging-left") { s.chargingLeft = true }
         s.noiseMode = .anc
         s.ancLevel = realme ? 0x08 : 1
         s.eqPreset = 1

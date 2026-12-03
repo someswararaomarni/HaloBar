@@ -216,7 +216,7 @@ struct FinishPicker: View {
     let onSelect: (Finish) -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 6), count: 9), alignment: .leading, spacing: 6) {
             ForEach(Finish.allCases) { f in
                 Button { onSelect(f) } label: {
                     Circle()

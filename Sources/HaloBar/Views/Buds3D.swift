@@ -8,9 +8,14 @@ enum BudShape: String { case blade, bean, stem, flatStem }
 enum CaseShape: String { case clearLid, roundedSquare, pebble }
 
 enum Finish: String, CaseIterable, Identifiable {
-    case silver, white, graphite, black, blue, green, lavender
+    case silver, white, graphite, black, blue, green, lavender, midnight, roseGold, sunset, aurora
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .roseGold: "Rose Gold"
+        default: rawValue.capitalized
+        }
+    }
 
     /// Main shell color.
     var body: NSColor {
@@ -22,6 +27,10 @@ enum Finish: String, CaseIterable, Identifiable {
         case .blue: NSColor(red: 0.30, green: 0.45, blue: 0.70, alpha: 1)
         case .green: NSColor(red: 0.55, green: 0.68, blue: 0.52, alpha: 1)
         case .lavender: NSColor(red: 0.72, green: 0.66, blue: 0.86, alpha: 1)
+        case .midnight: NSColor(red: 0.10, green: 0.13, blue: 0.27, alpha: 1)
+        case .roseGold: NSColor(red: 0.86, green: 0.64, blue: 0.58, alpha: 1)
+        case .sunset: NSColor(red: 0.96, green: 0.52, blue: 0.36, alpha: 1)
+        case .aurora: NSColor(red: 0.36, green: 0.78, blue: 0.74, alpha: 1)
         }
     }
 
@@ -35,14 +44,26 @@ enum Finish: String, CaseIterable, Identifiable {
         case .blue: NSColor(red: 0.18, green: 0.28, blue: 0.48, alpha: 1)
         case .green: NSColor(red: 0.38, green: 0.50, blue: 0.36, alpha: 1)
         case .lavender: NSColor(red: 0.56, green: 0.48, blue: 0.74, alpha: 1)
+        case .midnight: NSColor(red: 0.62, green: 0.66, blue: 0.82, alpha: 1)
+        case .roseGold: NSColor(red: 0.70, green: 0.46, blue: 0.42, alpha: 1)
+        case .sunset: NSColor(red: 0.86, green: 0.30, blue: 0.48, alpha: 1)
+        case .aurora: NSColor(red: 0.52, green: 0.40, blue: 0.86, alpha: 1)
         }
     }
 
-    var metallic: Bool { self == .silver || self == .graphite }
+    var metallic: Bool { [.silver, .graphite, .midnight, .roseGold].contains(self) }
     var swatch: Color { Color(nsColor: body) }
 }
 
+/// How the shell is rendered, on top of the colour.
+enum Surface: String, CaseIterable, Identifiable {
+    case standard, matte, chrome, frosted
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
 struct BudsLook: Equatable {
+    var surface: Surface = .standard
     var bud: BudShape
     var caseShape: CaseShape
     var lightStrip = false
@@ -133,8 +154,29 @@ enum Buds3D {
         return n
     }
 
-    static func shell(_ f: Finish) -> SCNMaterial { material(f.body, metal: f.metallic ? 0.55 : 0.05, rough: f.metallic ? 0.28 : 0.42) }
-    static func gloss(_ f: Finish) -> SCNMaterial { material(f.trim, metal: f.metallic ? 0.7 : 0.1, rough: 0.12) }
+    /// Set while a scene is built, so every shell part uses the chosen surface.
+    static var surface: Surface = .standard
+
+    static func shell(_ f: Finish) -> SCNMaterial {
+        switch surface {
+        case .standard: return material(f.body, metal: f.metallic ? 0.55 : 0.05, rough: f.metallic ? 0.28 : 0.42)
+        case .matte: return material(f.body, metal: 0, rough: 0.95)
+        case .chrome: return material(f.body, metal: 1, rough: 0.08)
+        case .frosted:
+            let m = material(f.body, metal: 0, rough: 0.25)
+            m.transparency = 0.62
+            m.transparencyMode = .dualLayer
+            m.isDoubleSided = true
+            return m
+        }
+    }
+    static func gloss(_ f: Finish) -> SCNMaterial {
+        switch surface {
+        case .matte: return material(f.trim, metal: 0, rough: 0.8)
+        case .chrome: return material(f.trim, metal: 1, rough: 0.05)
+        default: return material(f.trim, metal: f.metallic ? 0.7 : 0.1, rough: 0.12)
+        }
+    }
     static let silicone = material(NSColor(white: 0.55, alpha: 1), rough: 0.85)
     static let chrome = material(NSColor(white: 0.85, alpha: 1), metal: 1, rough: 0.15)
 
@@ -288,6 +330,8 @@ enum Buds3D {
     }
 
     static func scene(_ look: BudsLook) -> SCNScene {
+        surface = look.surface
+        defer { surface = .standard }
         let scene = SCNScene()
         scene.background.contents = NSColor.clear
         scene.lightingEnvironment.contents = environment()
@@ -409,6 +453,62 @@ enum Buds3D {
         }
     }
 
+    struct LiveState: Equatable {
+        var left: WearState = .unknown, right: WearState = .unknown
+        var chargingLeft = false, chargingRight = false
+    }
+
+    /// Buds react to what they report: in the case they settle into it, out of the ear they lie tilted,
+    /// and while charging they glow softly.
+    static func apply(_ scene: SCNScene, _ s: LiveState, animated: Bool = true) {
+        for (side, wear, charging, home) in [("left", s.left, s.chargingLeft, SCNVector3(-2.45, 0.05, 0)),
+                                             ("right", s.right, s.chargingRight, SCNVector3(2.45, 0.05, 0))] {
+            guard let holder = scene.rootNode.childNode(withName: side + "Holder", recursively: true) else { continue }
+            let sign: CGFloat = side == "left" ? 1 : -1
+            let target: (SCNVector3, CGFloat, CGFloat)   // position, scale, tilt
+            switch wear {
+            case .inCase: target = (SCNVector3(sign * -0.4, 0.78, 0.15), 0.45, 0)   // peeking out of the case
+            case .outOfEar: target = (SCNVector3(home.x, home.y - 0.25, home.z), 1, sign * -0.45)   // lying tipped over
+            default: target = (home, 1, 0)
+            }
+            let yaw: CGFloat = side == "left" ? 0 : .pi
+            if animated {
+                let move = SCNAction.group([.move(to: target.0, duration: 0.6), .scale(to: target.1, duration: 0.6),
+                                            .rotateTo(x: 0, y: yaw, z: target.2, duration: 0.6)])
+                move.timingMode = .easeInEaseOut
+                holder.runAction(move, forKey: "place")
+            } else {
+                holder.removeAction(forKey: "place")
+                holder.position = target.0
+                holder.scale = SCNVector3(target.1, target.1, target.1)
+                holder.eulerAngles = SCNVector3(0, yaw, target.2)
+            }
+            setGlow(holder, on: charging)
+        }
+    }
+
+    /// A soft green halo that breathes around a charging bud.
+    static func setGlow(_ holder: SCNNode, on: Bool) {
+        let existing = holder.childNode(withName: "glow", recursively: false)
+        if on, existing == nil {
+            let m = SCNMaterial()
+            m.lightingModel = .constant
+            m.diffuse.contents = NSColor.systemGreen.withAlphaComponent(0.35)
+            m.blendMode = .add
+            m.writesToDepthBuffer = false
+            let g = SCNNode(geometry: SCNSphere(radius: 0.95))
+            g.geometry?.materials = [m]
+            g.name = "glow"
+            g.opacity = 0
+            holder.addChildNode(g)
+            let breathe = SCNAction.sequence([.fadeOpacity(to: 0.55, duration: 1.1), .fadeOpacity(to: 0.12, duration: 1.1)])
+            breathe.timingMode = .easeInEaseOut
+            g.runAction(.repeatForever(breathe))
+        } else if !on, let existing {
+            existing.runAction(.sequence([.fadeOut(duration: 0.4), .removeFromParentNode()]))
+        }
+    }
+
     static func setDimmed(_ scene: SCNScene, name: String, _ dim: Bool) {
         guard let n = scene.rootNode.childNode(withName: name, recursively: true) else { return }
         SCNTransaction.begin()
@@ -422,6 +522,14 @@ enum Buds3D {
         let color = charging ? NSColor.systemGreen : NSColor(white: 0.15, alpha: 1)
         led?.geometry?.firstMaterial?.diffuse.contents = color
         led?.geometry?.firstMaterial?.emission.contents = charging ? NSColor.systemGreen : NSColor.black
+        if charging, led?.action(forKey: "pulse") == nil {
+            let pulse = SCNAction.sequence([.scale(to: 1.8, duration: 0.9), .scale(to: 1, duration: 0.9)])
+            pulse.timingMode = .easeInEaseOut
+            led?.runAction(.repeatForever(pulse), forKey: "pulse")
+        } else if !charging {
+            led?.removeAction(forKey: "pulse")
+            led?.scale = SCNVector3(1, 1, 1)
+        }
     }
 }
 
@@ -435,8 +543,9 @@ struct BudsSceneView: NSViewRepresentable {
     var leftDimmed = false
     var rightDimmed = false
     var caseCharging = false
+    var live = Buds3D.LiveState()
 
-    final class Coordinator { var look: BudsLook? }
+    final class Coordinator { var look: BudsLook?; var live: Buds3D.LiveState? }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> SCNView {
@@ -459,6 +568,7 @@ struct BudsSceneView: NSViewRepresentable {
             v.scene = Buds3D.scene(look)
             v.pointOfView = v.scene?.rootNode.childNode(withName: "camera", recursively: false)
             context.coordinator.look = look
+            context.coordinator.live = nil
         }
         guard let scene = v.scene else { return }
         // Only while the panel is on screen (spinning), otherwise it would play unseen in the hidden panel.
@@ -468,8 +578,11 @@ struct BudsSceneView: NSViewRepresentable {
             Buds3D.playFlyOut(scene)
         }
         Buds3D.setSpinning(scene, spinning)
-        Buds3D.setDimmed(scene, name: "left", leftDimmed)
-        Buds3D.setDimmed(scene, name: "right", rightDimmed)
+        if !look.headphones, context.coordinator.live != live {
+            // Animate only while the view is playing; otherwise SceneKit actions would never run.
+            Buds3D.apply(scene, live, animated: context.coordinator.live != nil && spinning)
+            context.coordinator.live = live
+        }
         Buds3D.setLED(scene, charging: caseCharging)
         v.isPlaying = spinning
     }

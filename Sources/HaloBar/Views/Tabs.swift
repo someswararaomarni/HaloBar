@@ -194,6 +194,8 @@ struct DeviceTab: View {
     @AppStorage("connectAnimation") private var connectAnimation = true
     @AppStorage("smartBatteryAlerts") private var smartAlerts = true
     @AppStorage private var accentHex: String
+    @AppStorage private var surfaceRaw: String
+    @AppStorage("dailySummary") private var dailySummary = true
     @AppStorage private var finishRaw: String
     @AppStorage("palette") private var palette: PaletteChoice = .brand
     @AppStorage("glass") private var glass: GlassStyle = .frosted
@@ -206,6 +208,7 @@ struct DeviceTab: View {
         self.session = session
         _finishRaw = AppStorage(wrappedValue: session.driver.defaultLook.finish.rawValue, "finish.\(session.address)")
         _accentHex = AppStorage(wrappedValue: "", "accent.\(session.address)")
+        _surfaceRaw = AppStorage(wrappedValue: Surface.standard.rawValue, "surface.\(session.address)")
     }
 
     private var accentBinding: Binding<Color> {
@@ -238,6 +241,15 @@ struct DeviceTab: View {
 
             Module(title: "Connection") {
                 VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Send to Phone").font(.system(size: 13))
+                            Text("Disconnect from this Mac so your phone takes the buds back").font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button { Commands.sendToPhone() } label: { Image(systemName: "iphone.and.arrow.forward") }
+                            .controlSize(.small)
+                    }
                     SwitchRow(title: "Auto Switch to Mac",
                               caption: AudioActivity.supported ? "Connect here when something starts playing on this Mac"
                                                                : "Needs macOS 14.2 or later",
@@ -312,10 +324,17 @@ struct DeviceTab: View {
                         }
                         .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
                     }
-                    HStack {
-                        Text("Buds colour").font(.system(size: 12))
-                        Spacer()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(driver.isHeadphones ? "Headphones colour" : "Buds colour").font(.system(size: 12))
                         FinishPicker(selection: Finish(rawValue: finishRaw) ?? driver.defaultLook.finish) { finishRaw = $0.rawValue }
+                    }
+                    HStack {
+                        Text("Surface").font(.system(size: 12))
+                        Spacer()
+                        Picker("", selection: $surfaceRaw) {
+                            ForEach(Surface.allCases) { Text($0.title).tag($0.rawValue) }
+                        }
+                        .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
                     }
                 }
             }
@@ -352,6 +371,8 @@ struct DeviceTab: View {
                     SwitchRow(title: "Low Battery Alerts", isOn: lowBatteryAlerts) { lowBatteryAlerts = $0 }
                     SwitchRow(title: "Smart Battery Alerts", caption: "Fully charged, and a reminder to charge the case in the evening",
                               isOn: smartAlerts) { smartAlerts = $0 }
+                    SwitchRow(title: "Daily Summary", caption: "In the evening: how long you listened and how much with Noise Cancelling",
+                              isOn: dailySummary) { dailySummary = $0 }
                     SwitchRow(title: "Connect Animation", caption: "Buds fly out of the case when they connect",
                               isOn: connectAnimation) { connectAnimation = $0 }
                     DisclosureGroup(isExpanded: $showLog) {

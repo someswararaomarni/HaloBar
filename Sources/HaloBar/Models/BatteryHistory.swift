@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UserNotifications
 import WidgetKit
 
 /// Records battery levels while buds are connected (one file per device, last 14 days), estimates
@@ -86,6 +87,7 @@ final class BatteryHistory {
         guard let session = manager.session, session.status == .connected else { writeWidget(nil); return }
         load(session.address)
         let s = session.driver.state
+        countListening(s, seconds: 30)
         let sample = Sample(t: .now, l: s.batteryLeft, r: s.batteryRight, c: s.batteryCase, cl: s.chargingLeft, cr: s.chargingRight)
         if sample.l != nil || sample.r != nil {
             let last = samples.last
@@ -100,6 +102,69 @@ final class BatteryHistory {
     }
 
     var health: Health { Self.health(samples) }
+
+    // MARK: Forecast
+
+    /// When the lowest bud is expected to reach 5 %, from the recent drain (or the long-term rate).
+    func forecast(_ state: BudsState) -> Date? {
+        guard !(state.chargingLeft || state.chargingRight), let level = state.lowestBudBattery else { return nil }
+        return Self.forecast(samples, level: level, now: .now, fallbackRate: health.fullChargeHours.map { 100 / $0 })
+    }
+
+    static func forecast(_ samples: [Sample], level: Int, now: Date, fallbackRate: Double?) -> Date? {
+        guard level > 5 else { return nil }
+        let recent = samples.filter { now.timeIntervalSince($0.t) < 5400 }
+        var drop = 0.0, hours = 0.0
+        for (a, b) in zip(recent, recent.dropFirst()) {
+            let dt = b.t.timeIntervalSince(a.t) / 3600
+            guard dt > 0, dt < 0.5, !a.cl, !a.cr, !b.cl, !b.cr,
+                  let x = [a.l, a.r].compactMap({ $0 }).min(), let y = [b.l, b.r].compactMap({ $0 }).min(), y <= x else { continue }
+            drop += Double(x - y)
+            hours += dt
+        }
+        let rate = hours >= 0.25 && drop >= 2 ? drop / hours : fallbackRate
+        guard let rate, rate > 0.5 else { return nil }
+        let left = Double(level - 5) / rate
+        guard left < 24 else { return nil }
+        return now.addingTimeInterval(left * 3600)
+    }
+
+    // MARK: Listening time
+
+    /// Seconds listened and seconds with Noise Cancelling, per day ("yyyy-MM-dd").
+    static func today() -> String { Date.now.formatted(.iso8601.year().month().day()) }
+
+    private func countListening(_ s: BudsState, seconds: Double) {
+        let d = UserDefaults.standard
+        let wearing = [s.wearLeft, s.wearRight].contains(.wearing) || (s.wearLeft == .unknown && s.wearRight == .unknown)
+        guard wearing else { return }
+        var all = d.dictionary(forKey: "listening") as? [String: [Double]] ?? [:]
+        var day = all[Self.today()] ?? [0, 0]
+        day[0] += seconds
+        if s.noiseMode == .anc { day[1] += seconds }
+        all[Self.today()] = day
+        if all.count > 31 { for k in all.keys.sorted().dropLast(31) { all[k] = nil } }
+        d.set(all, forKey: "listening")
+        maybeSendSummary(day)
+    }
+
+    private func maybeSendSummary(_ day: [Double]) {
+        let d = UserDefaults.standard
+        guard d.object(forKey: "dailySummary") as? Bool ?? true,
+              Calendar.current.component(.hour, from: .now) >= 21,
+              d.string(forKey: "summarySentDay") != Self.today(), day[0] >= 600 else { return }
+        d.set(Self.today(), forKey: "summarySentDay")
+        let content = UNMutableNotificationContent()
+        content.title = "Today: \(Self.duration(day[0])) of listening"
+        content.body = day[1] >= 60 ? "\(Self.duration(day[1])) of it with Noise Cancelling. Remember to charge your buds tonight."
+                                    : "Remember to charge your buds tonight."
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "summary", content: content, trigger: nil))
+    }
+
+    static func duration(_ seconds: Double) -> String {
+        let m = Int(seconds / 60)
+        return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min"
+    }
 
     /// Drain per bud from consecutive discharging samples less than 30 minutes apart.
     static func health(_ samples: [Sample]) -> Health {
@@ -127,6 +192,7 @@ final class BatteryHistory {
         var headphones = false
         var noise: String?
         var noiseMode: String?     // NoiseMode raw value
+        var forecast: Date?        // when the lowest bud reaches 5 %
         var modes: [String] = []   // noise modes the buds support
         var history: [Int] = []   // lowest bud, last 24 h
         var updated: Date
@@ -144,7 +210,7 @@ final class BatteryHistory {
                                   left: s.batteryLeft, right: s.batteryRight, caseLevel: s.batteryCase,
                                   chargingLeft: s.chargingLeft, chargingRight: s.chargingRight, chargingCase: s.chargingCase,
                                   headphones: session.driver.isHeadphones, noise: s.noiseMode?.shortTitle,
-                                  noiseMode: s.noiseMode?.rawValue, modes: session.driver.capabilities.noiseModes.map(\.rawValue),
+                                  noiseMode: s.noiseMode?.rawValue, forecast: forecast(s), modes: session.driver.capabilities.noiseModes.map(\.rawValue),
                                   history: samples.filter { Date.now.timeIntervalSince($0.t) < 86400 }
                                       .compactMap { [$0.l, $0.r].compactMap { $0 }.min() },
                                   updated: .now)

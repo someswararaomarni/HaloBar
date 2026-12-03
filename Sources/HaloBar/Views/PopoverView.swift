@@ -164,6 +164,7 @@ struct HeroView<Bottom: View>: View {
     let faded: Bool
     let bottom: Bottom
     @AppStorage private var finishRaw: String
+    @AppStorage private var surfaceRaw: String
 
     init(driver: BudsDriver, address: String, state: BudsState?, spinning: Bool, faded: Bool = false,
          @ViewBuilder bottom: () -> Bottom) {
@@ -173,16 +174,18 @@ struct HeroView<Bottom: View>: View {
         self.faded = faded
         self.bottom = bottom()
         _finishRaw = AppStorage(wrappedValue: driver.defaultLook.finish.rawValue, "finish.\(address)")
+        _surfaceRaw = AppStorage(wrappedValue: Surface.standard.rawValue, "surface.\(address)")
     }
 
     var body: some View {
         var look = driver.defaultLook
         look.finish = Finish(rawValue: finishRaw) ?? look.finish
+        look.surface = Surface(rawValue: surfaceRaw) ?? .standard
         return VStack(spacing: 4) {
             BudsSceneView(look: look, spinning: spinning, connected: state != nil && !faded,
-                          leftDimmed: state?.wearLeft == .inCase,
-                          rightDimmed: state?.wearRight == .inCase,
-                          caseCharging: state?.chargingCase ?? false)
+                          caseCharging: state?.chargingCase ?? false,
+                          live: Buds3D.LiveState(left: state?.wearLeft ?? .unknown, right: state?.wearRight ?? .unknown,
+                                                 chargingLeft: state?.chargingLeft ?? false, chargingRight: state?.chargingRight ?? false))
                 .frame(height: 128)
                 .saturation(faded ? 0.2 : 1)
                 .opacity(faded ? 0.55 : 1)
@@ -200,14 +203,28 @@ struct HeroView<Bottom: View>: View {
 extension HeroView where Bottom == BatteryRow {
     /// Hero with the standard left / case / right battery row.
     init(driver: BudsDriver, address: String, state: BudsState, spinning: Bool) {
-        self.init(driver: driver, address: address, state: state, spinning: spinning) { BatteryRow(state: state, headphones: driver.isHeadphones) }
+        self.init(driver: driver, address: address, state: state, spinning: spinning) {
+            BatteryRow(state: state, headphones: driver.isHeadphones, forecast: true)
+        }
     }
 }
 
 struct BatteryRow: View {
     let state: BudsState
     var headphones = false
+    var forecast = false
     var body: some View {
+        VStack(spacing: 6) {
+            levels
+            if forecast, let until = BatteryHistory.shared.forecast(state) {
+                Label("Lasts until about \(until.formatted(date: .omitted, time: .shortened))", systemImage: "hourglass")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    @ViewBuilder private var levels: some View {
         if headphones {
             // A headset has one battery; it's reported in the left slot.
             BatteryLabel(title: "Headset", level: state.batteryLeft ?? state.batteryRight,

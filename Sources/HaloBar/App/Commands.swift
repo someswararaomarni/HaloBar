@@ -6,7 +6,7 @@ import Foundation
 ///
 ///   halobar://open                      show the panel
 ///   halobar://noise/cycle | off | anc | ambient | adaptive
-///   halobar://connect · disconnect · toggle-connection
+///   halobar://connect · disconnect · toggle-connection · send-to-phone
 ///   halobar://game/on | off · halobar://find/on | off
 enum Commands {
     static var manager: DeviceManager { .shared }
@@ -30,6 +30,7 @@ enum Commands {
         case ("connect", _): connect()
         case ("disconnect", _): disconnect()
         case ("toggle-connection", _): toggleConnection()
+        case ("phone", _), ("send-to-phone", _): sendToPhone()
         case ("game", let v): driver?.setToggle(.gameMode, v != "off")
         case ("find", let v): driver?.setFindBuds(v != "off")
         default: LogFile.append("Unknown command \(url.absoluteString)")
@@ -60,6 +61,15 @@ enum Commands {
     static func disconnect() {
         guard let buds = manager.devices.first(where: \.isConnected) else { return }
         HUD.show(symbol: "earbuds.case", text: "Disconnected")
+        manager.disconnect(buds)
+    }
+
+    /// Hands the buds back to the phone right away (for buds without Auto Switch, like Galaxy Buds with a Mac).
+    /// Disconnecting from the Mac lets the phone, the other paired device, take over; Auto Switch won't pull them back.
+    static func sendToPhone() {
+        guard let buds = manager.devices.first(where: \.isConnected) else { return }
+        HUD.show(symbol: "iphone.and.arrow.forward", text: "Sent to phone")
+        LogFile.append("Send to phone: \(buds.name)")
         manager.disconnect(buds)
     }
 

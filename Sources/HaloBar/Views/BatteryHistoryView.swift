@@ -96,7 +96,7 @@ struct ShortcutsModule: View {
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         ForEach(["halobar://noise/anc", "halobar://noise/ambient", "halobar://noise/off", "halobar://noise/cycle",
-                                 "halobar://connect", "halobar://disconnect", "halobar://game/on", "halobar://open"], id: \.self) { url in
+                                 "halobar://connect", "halobar://disconnect", "halobar://send-to-phone", "halobar://game/on", "halobar://open"], id: \.self) { url in
                             HStack {
                                 Text(url).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                                 Spacer()

@@ -14,6 +14,7 @@ struct Snapshot: Codable {
     var headphones = false
     var noise: String?
     var noiseMode: String?
+    var forecast: Date?
     var modes: [String] = []
     var history: [Int] = []
     var updated: Date
@@ -114,7 +115,8 @@ struct BatteryView: View {
                             }
                         }
                     }
-                    Text(s.connected ? (family == .systemMedium && !s.modes.isEmpty ? "Connected" : (s.noise ?? "Connected")) : "Not connected · last seen \(s.updated.formatted(.relative(presentation: .named)))")
+                    Text(s.connected ? (s.forecast.map { "Until \($0.formatted(date: .omitted, time: .shortened))" }
+                                        ?? (family == .systemMedium && !s.modes.isEmpty ? "Connected" : (s.noise ?? "Connected"))) : "Not connected · last seen \(s.updated.formatted(.relative(presentation: .named)))")
                         .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .opacity(s.connected ? 1 : 0.55)
