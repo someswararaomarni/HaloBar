@@ -98,7 +98,18 @@ enum Tour {
 
     static func show(pages: [Page], kind: Kind, onFinish: @escaping () -> Void = {}) {
         window?.close()
-        let model = TourModel(pages: pages, kind: kind)
+        let brand = DeviceManager.shared.session.flatMap { s in
+            ThemeBrand.of(family: s.driver.family, name: s.driver.modelName) }.map { b -> Color in
+            let v = b.colors.light
+            return Color(red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+        }
+        let palette = TourPalette.current
+        let themed = pages.map { p -> Page in
+            var q = p
+            q = Page(symbol: p.symbol, colors: palette.colors(p.colors, brand: brand), title: p.title, text: p.text, chips: p.chips, demo: p.demo)
+            return q
+        }
+        let model = TourModel(pages: themed, kind: kind)
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 470),
                          styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         w.titlebarAppearsTransparent = true
@@ -124,6 +135,46 @@ enum Tour {
         NSApp.activate()
         w.makeKeyAndOrderFront(nil)
         snapshotIfRequested(host, model)
+    }
+
+    /// `--tour-styles <png>` renders every hero style × palette for three sample pages into one sheet.
+    static func renderStyleSheet(to path: String) {
+        let samples = [welcome[2], releases.last!.pages[1], releases.last!.pages[2]]
+        let sheet = VStack(alignment: .leading, spacing: 18) {
+            ForEach(TourPalette.allCases, id: \.self) { pal in
+                Text(pal.title).font(.system(size: 20, weight: .bold))
+                HStack(spacing: 14) {
+                    ForEach(TourHeroStyle.allCases, id: \.self) { st in
+                        VStack(spacing: 8) {
+                            VStack(spacing: 10) {
+                                ForEach(samples) { sp in
+                                    let p = Page(symbol: sp.symbol, colors: pal.colors(sp.colors, brand: Color(red: 0.05, green: 0.61, blue: 0.61)),
+                                                 title: sp.title, text: sp.text)
+                                    Hero(page: p, shown: true, style: st).frame(width: 220, height: 210)
+                                }
+                            }
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(Color(white: 0.97)))
+                            Text(st.title).font(.system(size: 13, weight: .semibold))
+                        }
+                    }
+                }
+            }
+        }
+        .padding(24)
+        .background(Color.white)
+        .environment(\.colorScheme, .light)
+        let host = NSHostingView(rootView: sheet)
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let w = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        w.contentView = host
+        w.orderFront(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            NSApp.terminate(nil)
+        }
     }
 
     /// `--tour-snapshot <dir>` saves every page as PNG (used to check the layout without clicking).
@@ -164,6 +215,56 @@ final class TourModel: ObservableObject {
         forward = i > index
         withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { index = i }
         tick += 1
+    }
+}
+
+// MARK: - Styles (Halo ring in HaloBar violet is the default; the others stay for --tour-styles comparisons)
+
+/// How the big picture at the top of each tour page is drawn.
+enum TourHeroStyle: String, CaseIterable {
+    case softHalo      // pastel disc, gradient symbol (current)
+    case appTile       // rounded-square gradient tile, white symbol, like an app icon
+    case glassOrb      // glossy sphere with glow and a white symbol
+    case ringOutline   // thin gradient ring, symbol inside, airy
+    case minimal       // symbol only, hierarchical colour, no backdrop
+    case spotlight     // dark rounded card with a coloured glow behind the symbol
+
+    var title: String {
+        switch self {
+        case .softHalo: "A · Soft halo"
+        case .appTile: "B · App tile"
+        case .glassOrb: "C · Glass orb"
+        case .ringOutline: "D · Halo ring"
+        case .minimal: "E · Minimal"
+        case .spotlight: "F · Spotlight"
+        }
+    }
+    static var current: TourHeroStyle {
+        TourHeroStyle(rawValue: UserDefaults.standard.string(forKey: "tourHeroStyle") ?? "") ?? .ringOutline
+    }
+}
+
+/// Which colours the pages use.
+enum TourPalette: String, CaseIterable {
+    case perPage       // each page its own pair (current)
+    case haloViolet    // one HaloBar violet → blue family for every page
+    case brand         // the connected buds' brand colour on every page
+    var title: String {
+        switch self {
+        case .perPage: "1 · Colour per page"
+        case .haloViolet: "2 · HaloBar violet"
+        case .brand: "3 · Your buds' brand"
+        }
+    }
+    static var current: TourPalette {
+        TourPalette(rawValue: UserDefaults.standard.string(forKey: "tourPalette") ?? "") ?? .haloViolet
+    }
+    func colors(_ page: [Color], brand: Color?) -> [Color] {
+        switch self {
+        case .perPage: page
+        case .haloViolet: [Color(red: 0.48, green: 0.25, blue: 0.95), Color(red: 0.25, green: 0.45, blue: 1.0)]
+        case .brand: brand.map { [$0, $0.opacity(0.75)] } ?? page
+        }
     }
 }
 
@@ -281,21 +382,57 @@ final class Appear: ObservableObject { @Published var on = false }
 struct Hero: View {
     let page: Tour.Page
     let shown: Bool
+    var style: TourHeroStyle = .current
 
     var body: some View {
+        let c = page.colors
         ZStack {
-            Circle()
-                .fill(LinearGradient(colors: page.colors.map { $0.opacity(0.22) }, startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 170, height: 170)
-                .scaleEffect(shown ? 1 : 0.4)
-                .animation(.spring(response: 0.6, dampingFraction: 0.6), value: shown)
+            Group {
+                switch style {
+                case .softHalo:
+                    Circle().fill(LinearGradient(colors: c.map { $0.opacity(0.22) }, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 170, height: 170)
+                case .appTile:
+                    RoundedRectangle(cornerRadius: 38, style: .continuous)
+                        .fill(LinearGradient(colors: c, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 150, height: 150)
+                        .shadow(color: c[0].opacity(0.45), radius: 18, y: 10)
+                case .glassOrb:
+                    ZStack {
+                        Circle().fill(c[0].opacity(0.35)).frame(width: 190, height: 190).blur(radius: 30)
+                        Circle().fill(RadialGradient(colors: [c.last!.opacity(0.95), c[0]], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 5, endRadius: 110))
+                            .frame(width: 150, height: 150)
+                        Ellipse().fill(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
+                            .frame(width: 100, height: 52).offset(y: -42)
+                    }
+                case .ringOutline:
+                    ZStack {
+                        // The welcome page draws this ring itself, tracing it in.
+                        if page.demo != .welcome {
+                            Circle().stroke(LinearGradient(colors: c, startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3)
+                                .frame(width: 160, height: 160)
+                        }
+                        Circle().stroke(c[0].opacity(0.18), lineWidth: 14).frame(width: 186, height: 186)
+                    }
+                case .minimal:
+                    EmptyView()
+                case .spotlight:
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color(white: 0.1))
+                            .frame(width: 210, height: 160)
+                        Circle().fill(c[0].opacity(0.75)).frame(width: 110, height: 110).blur(radius: 38)
+                    }
+                }
+            }
+            .scaleEffect(shown ? 1 : 0.4)
+            .animation(.spring(response: 0.6, dampingFraction: 0.6), value: shown)
             switch page.demo {
-            case .keys: KeysDemo(colors: page.colors, shown: shown)
-            case .rings: RingsDemo(colors: page.colors, shown: shown)
+            case .keys: KeysDemo(colors: page.colors, shown: shown).scaleEffect(style == .ringOutline ? 0.62 : 1)
+            case .rings: RingsDemo(colors: page.colors, shown: shown).scaleEffect(style == .ringOutline ? 0.66 : 1)
             case .history: HistoryDemo(colors: page.colors, shown: shown)
-            case .menu: MenuDemo(colors: page.colors, shown: shown)
+            case .menu: MenuDemo(colors: page.colors, shown: shown).scaleEffect(style == .ringOutline ? 0.72 : 1).offset(x: style == .ringOutline ? -14 : 0)
             case .welcome: WelcomeDemo(colors: page.colors, shown: shown)
-            case .none: Symbol(page: page, shown: shown)
+            case .none: Symbol(page: page, shown: shown, style: style)
             }
         }
     }
@@ -304,10 +441,15 @@ struct Hero: View {
 struct Symbol: View {
     let page: Tour.Page
     let shown: Bool
+    var style: TourHeroStyle = .current
     var body: some View {
+        let onColour = [.appTile, .glassOrb, .spotlight].contains(style)
         Image(systemName: page.symbol)
-            .font(.system(size: 64, weight: .semibold))
-            .foregroundStyle(LinearGradient(colors: page.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+            .font(.system(size: style == .minimal ? 84 : 64, weight: .semibold))
+            .symbolRenderingMode(style == .minimal ? .hierarchical : .monochrome)
+            .foregroundStyle(onColour ? AnyShapeStyle(Color.white)
+                             : AnyShapeStyle(LinearGradient(colors: page.colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .shadow(color: onColour ? .black.opacity(0.2) : .clear, radius: 4, y: 2)
             .symbolEffect(.bounce, value: shown)
             .scaleEffect(shown ? 1 : 0.3).rotationEffect(.degrees(shown ? 0 : -25))
             .animation(.spring(response: 0.55, dampingFraction: 0.55).delay(0.05), value: shown)
@@ -321,8 +463,8 @@ struct WelcomeDemo: View {
         ZStack {
             Circle()
                 .trim(from: 0, to: shown ? 1 : 0)
-                .stroke(AngularGradient(colors: colors + [colors[0]], center: .center), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .frame(width: 150, height: 150)
+                .stroke(AngularGradient(colors: colors + [colors[0]], center: .center), style: StrokeStyle(lineWidth: TourHeroStyle.current == .ringOutline ? 3 : 5, lineCap: .round))
+                .frame(width: TourHeroStyle.current == .ringOutline ? 160 : 150, height: TourHeroStyle.current == .ringOutline ? 160 : 150)
                 .rotationEffect(.degrees(-90))
                 .animation(.easeInOut(duration: 1.1), value: shown)
             Image(systemName: "earbuds")

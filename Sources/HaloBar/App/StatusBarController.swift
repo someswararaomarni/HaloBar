@@ -422,7 +422,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !CommandLine.arguments.contains("--preview") else { return }
         let firstLaunch = !UserDefaults.standard.bool(forKey: "hasLaunchedBefore")
         let a = CommandLine.arguments
-        if let i = a.firstIndex(of: "--tour") {
+        if let i = a.firstIndex(of: "--tour-styles"), a.count > i + 1 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Tour.renderStyleSheet(to: a[i + 1]) }
+        } else if let i = a.firstIndex(of: "--tour") {
             // Diagnostics: --tour welcome | --tour <from-version> shows that tour regardless of what was seen.
             let arg = a.count > i + 1 ? a[i + 1] : "welcome"
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
