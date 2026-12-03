@@ -19,6 +19,8 @@ final class Updater {
 
     private(set) var available: Release?
     private(set) var phase: Phase = .idle
+    /// Result of a check started from "Check for Updates…", shown next to that row for a few seconds.
+    private(set) var manualStatus: String?
     private var lastCheck: Date = .distantPast
     private var timer: Timer?
 
@@ -48,14 +50,27 @@ final class Updater {
         if Date().timeIntervalSince(lastCheck) > 3600 { check() }
     }
 
-    func check() {
+    func check(manual: Bool = false) {
         lastCheck = Date()
+        if manual { manualStatus = "Checking…" }
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("HaloBar", forHTTPHeaderField: "User-Agent")
-        URLSession.shared.dataTask(with: request) { data, _, _ in
-            guard let data, let release = Self.parse(data) else { return }
-            DispatchQueue.main.async { self.found(release) }
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            let release = data.flatMap(Self.parse)
+            DispatchQueue.main.async {
+                if let release { self.found(release) }
+                guard manual else { return }
+                if release == nil {
+                    self.manualStatus = error == nil ? "Couldn't check" : "Offline"
+                } else if self.available != nil {
+                    self.manualStatus = nil   // the update card shows instead
+                    return
+                } else {
+                    self.manualStatus = "Up to date"
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.manualStatus = nil }
+            }
         }.resume()
     }
 

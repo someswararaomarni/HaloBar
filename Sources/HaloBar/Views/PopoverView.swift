@@ -424,7 +424,7 @@ struct FooterView: View {
             Divider().padding(.bottom, 4)
             MenuRow(title: "Bluetooth Settings…") { openBluetoothSettings() }
             MenuRow(title: "About HaloBar") { showAbout() }
-            MenuRow(title: "Check for Updates…", trailing: "v\(Updater.currentVersion)") { Updater.shared.check() }
+            MenuRow(title: "Check for Updates…", trailing: Updater.shared.manualStatus ?? "v\(Updater.currentVersion)") { Updater.shared.check(manual: true) }
             MenuRow(title: "Quit HaloBar", trailing: "⌘Q") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
