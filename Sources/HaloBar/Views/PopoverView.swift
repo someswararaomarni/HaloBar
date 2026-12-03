@@ -85,7 +85,10 @@ struct PopoverView: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(GeometryReader { g in Color.clear.preference(key: ContentHeightKey.self, value: g.size.height) })
         .onPreferenceChange(ContentHeightKey.self) { h in
-            DispatchQueue.main.async { PanelSizing.onHeight?(h) }
+            DispatchQueue.main.async { PanelMetrics.shared.total = h; PanelSizing.onHeight?(h) }
+        }
+        .onPreferenceChange(TabHeightKey.self) { h in
+            DispatchQueue.main.async { PanelMetrics.shared.tab = h }
         }
         .animation(.snappy(duration: 0.25), value: manager.session?.status)
     }
@@ -302,9 +305,11 @@ struct ConnectedView: View {
     let session: BudsSession
     @Binding var tab: Tab
 
-    /// Room left for the tab content after the header, 3D card, noise control, tab bar and footer.
-    static var tabMaxHeight: CGFloat {
-        max(220, (NSScreen.main?.visibleFrame.height ?? 900) - 500)
+    @ObservedObject private var metrics = PanelMetrics.shared
+
+    /// Room left for the tab content after everything else in the panel (measured), on this screen.
+    var tabMaxHeight: CGFloat {
+        max(200, (NSScreen.main?.visibleFrame.height ?? 900) - metrics.chrome - 16)
     }
 
     var body: some View {
@@ -358,7 +363,8 @@ struct ConnectedView: View {
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: Self.tabMaxHeight)
+                .frame(maxHeight: tabMaxHeight)
+                .background(GeometryReader { g in Color.clear.preference(key: TabHeightKey.self, value: g.size.height) })
             } else {
                 Picker("", selection: $tab) {
                     ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
@@ -380,7 +386,8 @@ struct ConnectedView: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.automatic)
-                .frame(maxHeight: Self.tabMaxHeight)
+                .frame(maxHeight: tabMaxHeight)
+                .background(GeometryReader { g in Color.clear.preference(key: TabHeightKey.self, value: g.size.height) })
             }
         }
         .animation(.snappy(duration: 0.2), value: tab)
@@ -586,5 +593,25 @@ struct CloseButton: View {
         .buttonStyle(.plain)
         .onHover { hover.on = $0 }
         .help("Close (Esc). HaloBar keeps running in the menu bar")
+    }
+}
+
+struct TabHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Height of everything in the panel except the scrolling tab content, so the tab gets exactly the room
+/// left on screen (the 3D card, noise control and footer grow as features are added).
+final class PanelMetrics: ObservableObject {
+    static let shared = PanelMetrics()
+    var total: CGFloat = 0 { didSet { update() } }
+    var tab: CGFloat = 0 { didSet { update() } }
+    @Published private(set) var chrome: CGFloat = 600
+
+    private func update() {
+        guard total > 0, tab > 0 else { return }
+        let c = (total - tab).rounded()
+        if abs(c - chrome) > 2 { chrome = c }
     }
 }
