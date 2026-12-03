@@ -387,6 +387,7 @@ struct DeviceTab: View {
                 VStack(spacing: 10) {
                     SwitchRow(title: "Open at Login", isOn: launchAtLogin.isOn) { launchAtLogin.set($0) }
                     HStack {
+                        Button("Troubleshoot…") { StatusBarController.shared?.close(); Troubleshooter.show() }
                         Button("Feature Tour") { Tour.show(pages: Tour.welcome, kind: .welcome) }
                         Button("What's New") {
                             Tour.show(pages: Tour.releases.last?.pages ?? [], kind: .whatsNew)

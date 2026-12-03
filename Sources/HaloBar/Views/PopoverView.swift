@@ -65,7 +65,11 @@ struct PopoverView: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.orange)
                             Text(message).font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                            Button("Try Again") { manager.retry() }.controlSize(.small)
+                            HStack {
+                                Button("Try Again") { manager.retry() }
+                                Button("Troubleshoot…") { StatusBarController.shared?.close(); Troubleshooter.show() }
+                            }
+                            .controlSize(.small)
                         }
                         .padding(.horizontal, 12)
                     }
@@ -282,6 +286,8 @@ struct DisconnectedView: View {
                     }
                 }
                 MacDevicesModule(hideWhenEmpty: true)
+                Button("Having trouble connecting?") { StatusBarController.shared?.close(); Troubleshooter.show() }
+                    .buttonStyle(.link).font(.system(size: 11.5))
             }
         } else {
             Module {

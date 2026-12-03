@@ -293,8 +293,23 @@ final class StatusBarController: NSObject {
         } else {
             menu.addItem(withTitle: "No buds paired", action: nil, keyEquivalent: "").isEnabled = false
         }
+        // Quick connect: every paired pair of buds, one click to connect (or switch to) it.
+        if manager.devices.count > (session == nil ? 1 : 0) {
+            menu.addItem(.separator())
+            let header = menu.addItem(withTitle: "Connect", action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            for buds in manager.devices {
+                let item = menu.addItem(withTitle: buds.name, action: #selector(menuConnectTo(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = buds.id
+                item.state = buds.isConnected ? .on : .off
+                item.indentationLevel = 1
+                item.image = NSImage(systemSymbolName: buds.isConnected ? "earbuds" : "earbuds.case", accessibilityDescription: nil)
+            }
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open HaloBar", action: #selector(menuOpen), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Troubleshoot…", action: #selector(menuTroubleshoot), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit HaloBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
@@ -308,6 +323,15 @@ final class StatusBarController: NSObject {
     @objc private func menuDisconnect() { Commands.disconnect() }
     @objc private func menuPhone() { Commands.sendToPhone() }
     @objc private func menuOpen() { open() }
+    @objc private func menuTroubleshoot() { Troubleshooter.show() }
+    /// Connects the chosen buds; if other buds are connected, they're disconnected first (switching).
+    @objc private func menuConnectTo(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? String, let buds = manager.devices.first(where: { $0.id == id }),
+              !buds.isConnected else { return }
+        for other in manager.devices where other.isConnected { manager.disconnect(other) }
+        HUD.show(symbol: "earbuds", text: "Connecting \(buds.name)…")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.manager.connect(buds) }
+    }
 
     func open() {
         manager.ensureSession()
@@ -375,6 +399,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeys.apply()
         BatteryHistory.shared.start()
 
+        if let i = CommandLine.arguments.firstIndex(of: "--troubleshoot") {
+            // Diagnostics: --troubleshoot [png] opens the troubleshooter (and saves it once the checks finish).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                Troubleshooter.show()
+                guard CommandLine.arguments.count > i + 1 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    guard let view = NSApp.windows.first(where: { $0.title == "Troubleshoot HaloBar" })?.contentView,
+                          let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+                }
+            }
+        }
         if CommandLine.arguments.contains("--radar-test") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { SignalTracker.shared.start() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { SignalTracker.shared.stop() }
