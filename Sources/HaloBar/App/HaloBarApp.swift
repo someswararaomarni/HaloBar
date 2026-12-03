@@ -12,6 +12,11 @@ enum HaloBarMain {
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)   // no Dock icon, no app menu
+        // A menu bar app has no windows most of the time; without this, macOS's Automatic Termination
+        // quietly quits HaloBar after its last window (tour, About, Troubleshoot) closes.
+        ProcessInfo.processInfo.automaticTerminationSupportEnabled = false
+        ProcessInfo.processInfo.disableAutomaticTermination("HaloBar lives in the menu bar")
+        ProcessInfo.processInfo.disableSuddenTermination()
         app.delegate = delegate
         SettingsMigration.importFromBudsBar()
         if Bundle.main.bundleIdentifier != nil {

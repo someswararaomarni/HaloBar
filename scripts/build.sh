@@ -29,6 +29,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSSupportsAutomaticTermination</key><false/>
+  <key>NSSupportsSuddenTermination</key><false/>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSBluetoothAlwaysUsageDescription</key><string>HaloBar talks to your earbuds over Bluetooth to show battery and change their settings.</string>
   <key>NSHumanReadableCopyright</key><string>MIT License</string>
