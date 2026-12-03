@@ -338,6 +338,14 @@ struct DeviceTab: View {
             Module(title: "HaloBar") {
                 VStack(spacing: 10) {
                     SwitchRow(title: "Open at Login", isOn: launchAtLogin.isOn) { launchAtLogin.set($0) }
+                    HStack {
+                        Button("Feature Tour") { Tour.show(pages: Tour.welcome, kind: .welcome) }
+                        Button("What's New") {
+                            Tour.show(pages: Tour.releases.last?.pages ?? [], kind: .whatsNew)
+                        }
+                        Spacer()
+                    }
+                    .controlSize(.small)
                     SwitchRow(title: "Battery in Menu Bar", isOn: showPercent) { showPercent = $0 }
                     SwitchRow(title: "Low Battery Alerts", isOn: lowBatteryAlerts) { lowBatteryAlerts = $0 }
                     SwitchRow(title: "Smart Battery Alerts", caption: "Fully charged, and a reminder to charge the case in the evening",

@@ -480,3 +480,10 @@ final class CaptureTransport: BudsTransport {
     #expect(image.size == NSSize(width: 18, height: 18))
     #expect(image.cgImage(forProposedRect: nil, context: nil, hints: nil) != nil)
 }
+
+@Test func whatsNewShowsOnlyNewerReleases() {
+    #expect(Tour.whatsNew(since: "1.6.1", upTo: "1.6.2").map(\.title).first == "Right-click menu")
+    #expect(Tour.whatsNew(since: "1.5.3", upTo: "1.6.2").count == 8)
+    #expect(Tour.whatsNew(since: "1.6.2", upTo: "1.6.2").isEmpty)
+    #expect(Tour.whatsNew(since: "1.6.0", upTo: "1.6.1").count == 3)
+}

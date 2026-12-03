@@ -420,10 +420,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard !CommandLine.arguments.contains("--preview") else { return }
-        // First launch on a Mac: drop the panel down once so people see where HaloBar lives.
-        if !UserDefaults.standard.bool(forKey: "hasLaunchedBefore") {
-            UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.controller?.open() }
+        let firstLaunch = !UserDefaults.standard.bool(forKey: "hasLaunchedBefore")
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--tour") {
+            // Diagnostics: --tour welcome | --tour <from-version> shows that tour regardless of what was seen.
+            let arg = a.count > i + 1 ? a[i + 1] : "welcome"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if arg == "welcome" { Tour.show(pages: Tour.welcome, kind: .welcome) }
+                else { Tour.show(pages: Tour.whatsNew(since: arg, upTo: Updater.currentVersion), kind: .whatsNew) }
+            }
+        } else {
+            // New install: the welcome tour, then the panel drops down so people see where HaloBar lives.
+            // After an update: what's new since the last version this Mac saw.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                let shown = Tour.showIfNeeded { if firstLaunch { self.controller?.open() } }
+                if firstLaunch, !shown { self.controller?.open() }
+                UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
+            }
         }
     }
 
