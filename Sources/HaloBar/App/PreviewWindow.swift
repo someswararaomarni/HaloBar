@@ -101,6 +101,21 @@ enum PreviewWindow {
         w.makeKeyAndOrderFront(nil)
         window = w
 
+        // --frames <dir> [count]: the panel as PNG frames while the 3D buds spin (for the README GIF).
+        if let j = args.firstIndex(of: "--frames"), args.count > j + 1 {
+            let dir = args[j + 1]
+            let count = args.count > j + 2 ? Int(args[j + 2]) ?? 48 : 48
+            DeviceManager.shared.panelVisible = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                w.setContentSize(host.fittingSize)
+                for k in 0..<count {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(k) * 0.1) {
+                        snapshot(host, to: String(format: "%@/frame-%03d.png", dir, k))
+                        if k == count - 1 { NSApp.terminate(nil) }
+                    }
+                }
+            }
+        }
         if let j = args.firstIndex(of: "--snapshot"), args.count > j + 1 {
             let path = args[j + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {

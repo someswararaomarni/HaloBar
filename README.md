@@ -1,6 +1,30 @@
+<div align="center">
+
 # HaloBar
 
-A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, Soundcore, Nothing / CMF, Huawei / Honor, Xiaomi / Redmi, JBL and Google Pixel Buds**, with early support for **Noise**. It gives you the phone-app controls on your Mac.
+**Your earbuds' phone-app controls, in the Mac menu bar.**
+
+Battery, noise control, EQ, touch controls, find my buds and Auto Switch for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, Soundcore, Nothing / CMF, Huawei / Honor, Xiaomi / Redmi, JBL and Google Pixel Buds**, with early support for **Noise**.
+
+<img src="docs/halobar.gif" width="340" alt="HaloBar panel with live 3D Galaxy Buds, battery and noise control">
+
+```bash
+brew tap someswararaomarni/tap
+brew trust someswararaomarni/tap
+brew install --cask someswararaomarni/tap/halobar
+```
+
+[Download](https://github.com/someswararaomarni/HaloBar/releases/latest) · macOS 14 or later · Free and open source
+
+</div>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/panel-light.png" width="250" alt="Sound tab in Light Mode"><br><sub>Noise control and listening settings</sub></td>
+    <td align="center"><img src="docs/panel-controls.png" width="250" alt="Controls tab"><br><sub>Touch controls and Find My Earbuds</sub></td>
+    <td align="center"><img src="docs/tour.png" width="330" alt="Welcome tour"><br><sub>Welcome tour and What's New</sub></td>
+  </tr>
+</table>
 
 ## Features
 - Live 3D earbuds and case matched to your model and colour, or over-ear headphones with one battery for headsets; they spin while connected
@@ -66,6 +90,7 @@ Local install without GitHub: `scripts/install-local.sh`
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/HaloBar.app`.
 - `VERSION=1.7.1 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `open -n dist/HaloBar.app --args --preview samsung --frames <dir>` then `swift scripts/make-gif.swift <dir> docs/halobar.gif 340 0.1 0.465` rebuilds the README GIF.
 - `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
