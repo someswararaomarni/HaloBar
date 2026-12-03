@@ -54,11 +54,11 @@ Local install without GitHub: `scripts/install-local.sh`
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/HaloBar.app`.
-- `VERSION=1.6.0 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `VERSION=1.6.1 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
 - `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.6.0` and attach `dist/HaloBar-1.6.0.zip`.
+1. Push this repo to GitHub. Create release `v1.6.1` and attach `dist/HaloBar-1.6.1.zip`.
 2. Copy `Casks/halobar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/halobar`.
 
