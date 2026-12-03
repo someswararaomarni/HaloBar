@@ -46,7 +46,7 @@ mkdir -p "$WIDGET/Contents/MacOS"
 WTMP="$(mktemp -d)"
 for arch in arm64 x86_64; do
   swiftc -O -parse-as-library -target "$arch-apple-macos14.0" -sdk "$(xcrun --show-sdk-path)" -module-name HaloBarWidget \
-    -Xlinker -application_extension -framework WidgetKit -framework SwiftUI Widget/HaloBarWidget.swift -o "$WTMP/$arch"
+    -Xlinker -application_extension -Xlinker -e -Xlinker _NSExtensionMain -framework Foundation -framework WidgetKit -framework SwiftUI Widget/HaloBarWidget.swift -o "$WTMP/$arch"
 done
 lipo -create "$WTMP/arm64" "$WTMP/x86_64" -output "$WIDGET/Contents/MacOS/HaloBarWidget"
 rm -rf "$WTMP"
@@ -60,6 +60,8 @@ cat > "$WIDGET/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>HaloBar</string>
   <key>CFBundleDisplayName</key><string>HaloBar</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
