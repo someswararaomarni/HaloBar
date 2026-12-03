@@ -282,6 +282,7 @@ final class StatusBarController: NSObject {
         manager.refresh()
         manager.session?.driver.refresh()
         manager.panelVisible = true
+        MacDevices.shared.setActive(true)
         fitToContent(force: true)
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
@@ -294,6 +295,7 @@ final class StatusBarController: NSObject {
     func close() {
         panel.orderOut(nil)
         manager.panelVisible = false
+        MacDevices.shared.setActive(false)
         statusItem.button?.highlight(false)
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil

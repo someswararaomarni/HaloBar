@@ -261,6 +261,7 @@ struct DisconnectedView: View {
                         }
                     }
                 }
+                MacDevicesModule(hideWhenEmpty: true)
             }
         } else {
             Module {

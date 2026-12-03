@@ -226,6 +226,8 @@ struct DeviceTab: View {
         let state = driver.state
         let caps = driver.capabilities
         VStack(spacing: 10) {
+            MacDevicesModule(excluding: session.address)
+
             if caps.linkedDevices, !state.linkedDevices.isEmpty {
                 Module(title: "Connected Devices") {
                     VStack(spacing: 6) {

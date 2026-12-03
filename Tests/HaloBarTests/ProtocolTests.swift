@@ -487,3 +487,24 @@ final class CaptureTransport: BudsTransport {
     #expect(Tour.whatsNew(since: "1.6.2", upTo: "1.6.2").isEmpty)
     #expect(Tour.whatsNew(since: "1.6.0", upTo: "1.6.1").count == 3)
 }
+
+@Test func parsesConnectedBluetoothBatteries() {
+    let json = #"""
+    {"SPBluetoothDataType":[{"device_connected":[
+      {"Som's AirPods Pro":{"device_address":"AA:BB:CC:DD:EE:01","device_minorType":"Headphones",
+        "device_batteryLevelLeft":"80%","device_batteryLevelRight":"75%","device_batteryLevelCase":"40%"}},
+      {"Magic Mouse":{"device_address":"AA:BB:CC:DD:EE:02","device_minorType":"Mouse","device_batteryLevelMain":"55%"}},
+      {"realme Buds Air8":{"device_address":"60:55:56:F9:83:DD","device_minorType":"Headset"}}
+    ]}]}
+    """#
+    let d = MacDevices.parseSystemProfiler(Data(json.utf8))
+    #expect(d.count == 2)
+    let pods = d.first { $0.name.contains("AirPods") }
+    #expect(pods?.levels.map(\.percent) == [80, 75, 40])
+    #expect(pods?.symbol == "airpods.pro")
+    #expect(d.first { $0.name == "Magic Mouse" }?.symbol == "magicmouse")
+    let merged = MacDevices.merge(bt: d, hid: [.init(name: "Magic Mouse", address: "AA:BB:CC:DD:EE:02", kind: "Mouse",
+                                                       levels: [("", 55)], charging: true)])
+    #expect(merged.count == 2)
+    #expect(merged.first { $0.name == "Magic Mouse" }?.charging == true)
+}
