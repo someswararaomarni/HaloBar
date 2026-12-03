@@ -442,3 +442,26 @@ final class CaptureTransport: BudsTransport {
     #expect(r?.version == "1.6.0")
     #expect(r?.zipURL.lastPathComponent == "HaloBar-1.6.0.zip")
 }
+
+@Test func batteryHealthFromDrain() {
+    let t0 = Date(timeIntervalSince1970: 0)
+    // Two hours of listening, a sample every 10 minutes: left loses 2 %, right 1 % per sample.
+    let samples = (0...12).map { i in
+        BatteryHistory.Sample(t: t0.addingTimeInterval(Double(i) * 600), l: 100 - 2 * i, r: 100 - i, c: 50)
+    }
+    let h = BatteryHistory.health(samples)
+    #expect(abs((h.leftRate ?? 0) - 12) < 0.01)
+    #expect(abs((h.rightRate ?? 0) - 6) < 0.01)
+    #expect(h.weakerSide == "Left")
+    #expect(abs((h.fullChargeHours ?? 0) - 100.0 / 12) < 0.01)
+}
+
+@Test func batteryHealthIgnoresChargingAndGaps() {
+    let t0 = Date(timeIntervalSince1970: 0)
+    let samples = [
+        BatteryHistory.Sample(t: t0, l: 50, r: 50, cl: true, cr: true),
+        BatteryHistory.Sample(t: t0.addingTimeInterval(600), l: 40, r: 40, cl: true, cr: true),
+        BatteryHistory.Sample(t: t0.addingTimeInterval(7200), l: 10, r: 10),   // 2 h gap: not counted
+    ]
+    #expect(BatteryHistory.health(samples).fullChargeHours == nil)
+}

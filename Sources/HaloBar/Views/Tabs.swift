@@ -251,6 +251,10 @@ struct DeviceTab: View {
                 }
             }
 
+            BatteryHistoryModule(headphones: driver.isHeadphones)
+
+            ShortcutsModule()
+
             Module(title: "Appearance") {
                 VStack(alignment: .leading, spacing: 10) {
                     LabeledPicker(title: "Theme") {

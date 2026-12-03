@@ -16,6 +16,10 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 - Only the features your model has are shown
 - One-click connect and disconnect, and switching between paired buds
 - Battery % in the menu bar, low battery alerts, launch at login
+- **Global keyboard shortcuts** (work in any app): ⌃⌥⌘N cycle noise control, ⌃⌥⌘A Noise Cancelling, ⌃⌥⌘T Transparency, ⌃⌥⌘C connect / disconnect, ⌃⌥⌘H open HaloBar, with an on-screen confirmation
+- **Shortcuts app and Focus:** `halobar://` commands (`noise/anc`, `noise/ambient`, `noise/off`, `noise/cycle`, `connect`, `disconnect`, `game/on`, `find/on`, `open`) for the Shortcuts **Open URL** action; switch noise mode with a Focus through a Personal Automation
+- **Battery history and health:** 24-hour and 7-day chart per bud, estimated playtime per charge, and a warning when one bud drains much faster than the other
+- **Desktop and Notification Center widgets:** battery rings for left, right and the case (or one headset ring), noise mode and a 24-hour battery line
 - About window with version, supported brands, privacy notes and links
 - Update notifications: a banner in the panel when a new release is out; one click updates through Homebrew, or downloads and installs it directly if you didn't use Homebrew
 - Diagnostics log in the app and at `~/Library/Logs/HaloBar.log`

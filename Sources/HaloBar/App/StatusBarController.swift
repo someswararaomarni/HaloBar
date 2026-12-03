@@ -62,6 +62,7 @@ final class SizingHostingView<Content: View>: NSHostingView<Content> {
 /// Owns the menu bar icon and the drop-down panel.
 /// Replaces SwiftUI's MenuBarExtra, whose window grows with its content but never shrinks back.
 final class StatusBarController: NSObject {
+    static weak var shared: StatusBarController?
     private let manager: DeviceManager
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let panel = MenuPanel()
@@ -249,10 +250,25 @@ final class StatusBarController: NSObject {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: StatusBarController?
 
+    /// Registered before launch finishes so a halobar:// URL that launched the app is not lost.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+
+    @objc func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let url = URL(string: s) else { return }
+        Commands.handle(url)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--probe") }) else { return }
         controller = StatusBarController(manager: DeviceManager.shared)
+        StatusBarController.shared = controller
         Updater.shared.start()
+        HotKeys.apply()
+        BatteryHistory.shared.start()
+
         if CommandLine.arguments.contains("--about") {
             DispatchQueue.main.async { showAbout() }
             // Diagnostics: --about <png> saves the About window.

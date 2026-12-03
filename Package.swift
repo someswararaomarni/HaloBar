@@ -12,6 +12,8 @@ let package = Package(
                 .linkedFramework("IOBluetooth"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("UserNotifications"),
+                .linkedFramework("WidgetKit"),
+                .linkedFramework("Carbon"),
             ]
         ),
         .testTarget(

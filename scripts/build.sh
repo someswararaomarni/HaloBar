@@ -32,8 +32,41 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSBluetoothAlwaysUsageDescription</key><string>HaloBar talks to your earbuds over Bluetooth to show battery and change their settings.</string>
   <key>NSHumanReadableCopyright</key><string>MIT License</string>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>app.halobar.HaloBar</string>
+    <key>CFBundleURLSchemes</key><array><string>halobar</string></array>
+  </dict></array>
 </dict>
 </plist>
 PLIST
-codesign --force --deep --sign - "$APP"
+# Widget extension: built with swiftc (SwiftPM can't make .appex bundles), sandboxed, signed before the app.
+WIDGET="$APP/Contents/PlugIns/HaloBarWidget.appex"
+mkdir -p "$WIDGET/Contents/MacOS"
+WTMP="$(mktemp -d)"
+for arch in arm64 x86_64; do
+  swiftc -O -parse-as-library -target "$arch-apple-macos14.0" -sdk "$(xcrun --show-sdk-path)" -module-name HaloBarWidget \
+    -Xlinker -application_extension -framework WidgetKit -framework SwiftUI Widget/HaloBarWidget.swift -o "$WTMP/$arch"
+done
+lipo -create "$WTMP/arm64" "$WTMP/x86_64" -output "$WIDGET/Contents/MacOS/HaloBarWidget"
+rm -rf "$WTMP"
+cat > "$WIDGET/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>app.halobar.HaloBar.Widget</string>
+  <key>CFBundleExecutable</key><string>HaloBarWidget</string>
+  <key>CFBundleName</key><string>HaloBar</string>
+  <key>CFBundleDisplayName</key><string>HaloBar</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>${VERSION}</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>
+</dict>
+</plist>
+PLIST
+codesign --force --sign - --entitlements Widget/Widget.entitlements "$WIDGET"
+codesign --force --sign - "$APP"
 echo "Built $APP ($VERSION)"
