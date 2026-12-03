@@ -33,7 +33,7 @@ enum Tour {
         Page(symbol: "laptopcomputer.and.arrow.down", colors: [.orange, .pink], title: "Auto Switch to Mac",
              text: "Start playing something on your Mac and HaloBar brings your buds over. After a quiet period it hands them back to your phone.",
              chips: ["Device tab → Connection"]),
-        Page(symbol: "chart.xyaxis.line", colors: [.green, .mint], title: "Battery history & health",
+        Page(symbol: "battery.75percent", colors: [.green, .mint], title: "Battery history & health",
              text: "See how each bud drains over 24 hours or 7 days, how long a charge lasts, and whether one battery is wearing out.",
              demo: .history),
         Page(symbol: "checkmark.seal.fill", colors: [.purple, .pink], title: "You're all set",
@@ -51,7 +51,7 @@ enum Tour {
                  text: "Battery rings for your buds and case on the desktop, with noise buttons on the medium size.", demo: .rings),
             Page(symbol: "keyboard", colors: [.indigo, .purple], title: "Keyboard shortcuts",
                  text: "⌃⌥⌘N cycles noise control from any app. Shortcuts and Focus can use halobar:// links.", demo: .keys),
-            Page(symbol: "chart.xyaxis.line", colors: [.green, .mint], title: "Battery history & health",
+            Page(symbol: "battery.75percent", colors: [.green, .mint], title: "Battery history & health",
                  text: "Charts for each bud and an estimate of playtime per charge, in the Device tab.", demo: .history),
         ]),
         ("1.6.2", [
@@ -521,22 +521,36 @@ struct RingsDemo: View {
     }
 }
 
+/// A battery that drains a little while a health pulse beats beside it.
 struct HistoryDemo: View {
     let colors: [Color]
     let shown: Bool
     var body: some View {
-        let values: [CGFloat] = [1, 0.94, 0.9, 0.83, 0.8, 0.71, 0.66, 0.6, 0.52, 0.47]
-        Path { p in
-            for (i, v) in values.enumerated() {
-                let pt = CGPoint(x: 140 * CGFloat(i) / CGFloat(values.count - 1), y: 80 * (1 - v) + 10)
-                i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+        let grad = LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+        HStack(spacing: 2) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(grad, lineWidth: 3)
+                    .frame(width: 78, height: 40)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(grad)
+                    .frame(width: shown ? 44 : 70, height: 30)
+                    .padding(.leading, 5)
+                    .animation(.easeInOut(duration: 1.4).delay(0.3), value: shown)
             }
+            RoundedRectangle(cornerRadius: 2).fill(colors[0]).frame(width: 5, height: 14)
         }
-        .trim(from: 0, to: shown ? 1 : 0)
-        .stroke(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing),
-                style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-        .frame(width: 140, height: 90)
-        .animation(.easeInOut(duration: 1.2).delay(0.15), value: shown)
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "heart.fill")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.pink)
+                .padding(4)
+                .background(Circle().fill(.background))
+                .offset(x: 14, y: -18)
+                .scaleEffect(shown ? 1 : 0.2).opacity(shown ? 1 : 0)
+                .symbolEffect(.pulse, options: .repeating, isActive: shown)
+                .animation(.spring(response: 0.45, dampingFraction: 0.55).delay(0.6), value: shown)
+        }
     }
 }
 
