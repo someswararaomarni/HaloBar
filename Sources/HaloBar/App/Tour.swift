@@ -14,7 +14,7 @@ enum Tour {
         var demo: Demo = .none
     }
 
-    enum Demo { case none, welcome, keys, rings, menu, history }
+    enum Demo { case none, welcome, keys, rings, menu, history, radar }
 
     // MARK: Pages
 
@@ -66,6 +66,20 @@ enum Tour {
                  text: "A heads-up when your buds are fully charged, and an evening reminder when the case is low."),
             Page(symbol: "checkmark.bubble.fill", colors: [.green, .teal], title: "Tell us your model works",
                  text: "Device → About → Report how this model works fills in a GitHub issue for you, so more buds get verified."),
+        ]),
+        ("1.7.1", [
+            Page(symbol: "dot.radiowaves.left.and.right", colors: [.blue, .indigo], title: "Find by signal",
+                 text: "Lost a bud nearby? Controls → Find My Earbuds shows a live radar: walk around with your MacBook and follow Warmer and Colder.",
+                 demo: .radar),
+            Page(symbol: "hourglass", colors: [.green, .mint], title: "Battery forecast",
+                 text: "See when your buds will run out, like \u{201C}Lasts until about 8:00 pm\u{201D}, in the panel and the widget. In the evening you also get a short summary of your listening day."),
+            Page(symbol: "earbuds", colors: [.purple, .pink], title: "Buds that react",
+                 text: "The 3D buds tip over when you take one out, slip into the case when you put it back, and glow while charging. New colours and Matte, Chrome and Frosted surfaces too.",
+                 chips: ["Midnight", "Rose Gold", "Sunset", "Aurora"]),
+            Page(symbol: "iphone.and.arrow.forward", colors: [.orange, .pink], title: "Send to Phone & quick connect",
+                 text: "Hand your buds back to your phone in one click (⌃⌥⌘P), great for Galaxy Buds. Right-click the menu bar icon to switch between all your paired buds."),
+            Page(symbol: "stethoscope", colors: [.teal, .blue], title: "Troubleshooter",
+                 text: "Buds not working? Device → HaloBar → Troubleshoot checks each step from Bluetooth to the control channel and fixes the first problem it finds."),
         ]),
     ]
 
@@ -434,6 +448,7 @@ struct Hero: View {
             case .history: HistoryDemo(colors: page.colors, shown: shown)
             case .menu: MenuDemo(colors: page.colors, shown: shown).scaleEffect(style == .ringOutline ? 0.72 : 1).offset(x: style == .ringOutline ? -14 : 0)
             case .welcome: WelcomeDemo(colors: page.colors, shown: shown)
+            case .radar: RadarDemo(colors: page.colors, shown: shown)
             case .none: Symbol(page: page, shown: shown, style: style)
             }
         }
@@ -552,6 +567,31 @@ struct HistoryDemo: View {
                 .scaleEffect(shown ? 1 : 0.2).opacity(shown ? 1 : 0)
                 .symbolEffect(.pulse, options: .repeating, isActive: shown)
                 .animation(.spring(response: 0.45, dampingFraction: 0.55).delay(0.6), value: shown)
+        }
+    }
+}
+
+/// Sonar rings pulse out while the buds' dot glides in towards the centre.
+struct RadarDemo: View {
+    let colors: [Color]
+    let shown: Bool
+    var body: some View {
+        ZStack {
+            ForEach(0..<3) { i in
+                Circle().stroke(colors[0].opacity(0.2), lineWidth: 1).frame(width: CGFloat(40 + i * 34), height: CGFloat(40 + i * 34))
+            }
+            ForEach(0..<2) { i in
+                Circle().stroke(colors[0].opacity(shown ? 0 : 0.6), lineWidth: 2)
+                    .frame(width: shown ? 130 : 10, height: shown ? 130 : 10)
+                    .animation(.easeOut(duration: 1.8).repeatForever(autoreverses: false).delay(Double(i) * 0.9), value: shown)
+            }
+            Image(systemName: "laptopcomputer").font(.system(size: 13)).foregroundStyle(.secondary)
+            Image(systemName: "earbuds")
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .offset(x: shown ? 22 : 52, y: shown ? -26 : -50)
+                .animation(.spring(response: 1.4, dampingFraction: 0.8).delay(0.3), value: shown)
         }
     }
 }

@@ -6,7 +6,8 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 - Live 3D earbuds and case matched to your model and colour, or over-ear headphones with one battery for headsets; they spin while connected
 - Brand themes, tuned for Light and Dark Mode: Galaxy violet (Samsung), crimson (OnePlus), teal (Realme / OPPO), graphite (Sony), sky blue (Soundcore), dotted black-and-white (Nothing), copper (Huawei), coral (Pixel), magenta (Xiaomi / Redmi), lime (JBL), electric blue (Noise). Or use your system accent colour
 - Panel material: Frosted, Liquid Glass (macOS 26+) or Solid, with a Light / Dark / System override
-- Battery for left, right and the case, with charging and in-ear status
+- Battery for left, right and the case, with charging and in-ear status, and a forecast of when they'll run out
+- **Find by signal:** a live radar with warmer / colder while you search for a lost bud
 - Noise control: Off, Noise Cancelling, Transparency, Adaptive, with ANC strength and ambient level where the model has them
 - Equalizer presets, Voice Detect, sidetone, touch lock, seamless switching (Samsung)
 - Touch controls: remap double tap, triple tap and touch & hold per side
@@ -20,10 +21,14 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 - **Shortcuts app and Focus:** `halobar://` commands (`noise/anc`, `noise/ambient`, `noise/off`, `noise/cycle`, `connect`, `disconnect`, `game/on`, `find/on`, `open`) for the Shortcuts **Open URL** action; switch noise mode with a Focus through a Personal Automation
 - **Battery history and health:** 24-hour and 7-day chart per bud, estimated playtime per charge, and a warning when one bud drains much faster than the other
 - **Desktop and Notification Center widgets:** battery rings for left, right and the case (or one headset ring), noise mode and a 24-hour battery line
+- **Send to Phone** (⌃⌥⌘P): hand the buds back to your phone in one click, handy where Auto Switch can't work (Galaxy Buds with a Mac)
+- **Quick connect:** switch between all your paired buds from the right-click menu
+- **Troubleshooter:** checks Bluetooth, pairing, connection and the control channel step by step, and offers the fix
+- **Daily summary:** an evening note with your listening time and how much was with Noise Cancelling
 - **Devices:** every Bluetooth device connected to this Mac with its battery (AirPods, Beats, Magic Keyboard, Mouse, Trackpad and other accessories)
 - **Right-click menu** on the menu bar icon: battery, noise modes, connect / disconnect. Close the panel with ✕ or Esc
 - **Smart battery alerts:** fully charged, and an evening reminder when the case is low
-- **Make it yours:** your own accent colour per pair of buds, menu bar icon styles (earbuds, case, battery ring, percentage only), and buds that fly out of the case when they connect
+- **Make it yours:** your own accent colour per pair of buds, menu bar icon styles (earbuds, case, battery ring, percentage only), buds that fly out of the case when they connect, and 3D buds that tip over, slip into the case and glow while charging. Extra colours (Midnight, Rose Gold, Sunset, Aurora) and Matte, Chrome or Frosted surfaces
 - **Welcome tour** for new installs, and a short **What's New** tour after each update
 - **Report how your model works:** opens a pre-filled GitHub issue (no Bluetooth address included) to help verify more buds
 - About window with version, supported brands, privacy notes and links
@@ -60,11 +65,11 @@ Local install without GitHub: `scripts/install-local.sh`
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/HaloBar.app`.
-- `VERSION=1.7.0 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `VERSION=1.7.1 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
 - `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.7.0` and attach `dist/HaloBar-1.7.0.zip`.
+1. Push this repo to GitHub. Create release `v1.7.1` and attach `dist/HaloBar-1.7.1.zip`.
 2. Copy `Casks/halobar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/halobar`.
 
