@@ -91,6 +91,7 @@ struct SoundTab: View {
 struct ControlsTab: View {
     let driver: BudsDriver
     @Environment(\.budsTheme) private var theme
+    @AppStorage("showRadar") private var showRadar = false
 
     var body: some View {
         let state = driver.state
@@ -154,7 +155,33 @@ struct ControlsTab: View {
                         }
                         Text("Take the earbuds out of your ears first. The sound is loud.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
+                        if state.findingBuds || showRadar {
+                            RadarView().transition(.opacity.combined(with: .scale(scale: 0.9)))
+                        } else {
+                            Button { showRadar = true } label: {
+                                Label("Find by signal strength", systemImage: "dot.radiowaves.left.and.right").font(.system(size: 12))
+                            }
+                            .buttonStyle(.link)
+                        }
                     }
+                    .animation(.snappy, value: state.findingBuds)
+                    .animation(.snappy, value: showRadar)
+                }
+            } else {
+                // No ring command (e.g. headphones): the radar alone still helps find them.
+                Module(title: "Find by Signal") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if showRadar {
+                            RadarView()
+                            Button("Done") { showRadar = false }.controlSize(.small).frame(maxWidth: .infinity)
+                        } else {
+                            Button { showRadar = true } label: {
+                                Label("Show signal radar", systemImage: "dot.radiowaves.left.and.right").frame(maxWidth: .infinity)
+                            }
+                            .controlSize(.regular)
+                        }
+                    }
+                    .animation(.snappy, value: showRadar)
                 }
             }
         }

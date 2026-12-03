@@ -325,6 +325,7 @@ final class StatusBarController: NSObject {
     }
 
     func close() {
+        UserDefaults.standard.set(false, forKey: "showRadar")
         panel.orderOut(nil)
         manager.panelVisible = false
         MacDevices.shared.setActive(false)
@@ -373,6 +374,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeys.apply()
         BatteryHistory.shared.start()
 
+        if CommandLine.arguments.contains("--radar-test") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { SignalTracker.shared.start() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 14) { SignalTracker.shared.stop() }
+        }
         if CommandLine.arguments.contains("--about") {
             DispatchQueue.main.async { showAbout() }
             // Diagnostics: --about <png> saves the About window.
