@@ -302,10 +302,13 @@ struct DeviceTab: View {
                             ColorPicker("", selection: accentBinding, supportsOpacity: false).labelsHidden()
                         }
                     }
-                    LabeledPicker(title: "Menu bar") {
+                    HStack {
+                        Text("Menu bar icon").font(.system(size: 12))
+                        Spacer()
                         Picker("", selection: $menuBarStyle) {
                             ForEach(MenuBarStyle.allCases) { Text($0.title).tag($0) }
                         }
+                        .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
                     }
                     HStack {
                         Text("Buds colour").font(.system(size: 12))
