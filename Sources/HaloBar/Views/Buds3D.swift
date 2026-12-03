@@ -461,7 +461,9 @@ struct BudsSceneView: NSViewRepresentable {
             context.coordinator.look = look
         }
         guard let scene = v.scene else { return }
-        if connected, !look.headphones, let at = Buds3D.flyOutPending, Date().timeIntervalSince(at) < 300 {
+        // Only while the panel is on screen (spinning), otherwise it would play unseen in the hidden panel.
+        if connected, spinning, !look.headphones, let at = Buds3D.flyOutPending, Date().timeIntervalSince(at) < 300 {
+            LogFile.append("3D: fly-out")
             Buds3D.flyOutPending = nil
             Buds3D.playFlyOut(scene)
         }

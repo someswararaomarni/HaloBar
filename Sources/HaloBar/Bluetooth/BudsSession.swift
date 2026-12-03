@@ -19,7 +19,7 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     let device: IOBluetoothDevice
     let driver: BudsDriver
     var status: Status = .connecting {
-        didSet { if status == .connected, oldValue != .connected { Buds3D.flyOutPending = Date() } }
+        didSet { if status == .connected, oldValue != .connected { Buds3D.flyOutPending = Date(); LogFile.append("3D: fly-out queued") } }
     }
     var logLines: [String] = []
 
