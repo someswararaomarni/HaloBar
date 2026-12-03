@@ -11,6 +11,12 @@ cask "halobar" do
 
   app "HaloBar.app"
 
+  # The app is ad-hoc signed (no paid Apple Developer ID), so Gatekeeper would block the quarantined copy.
+  # Homebrew's postflight_steps has no step for this yet, so this stays a postflight block.
+  postflight do
+    system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/HaloBar.app"]
+  end
+
   uninstall quit: "app.halobar.HaloBar"
 
   zap trash: [
