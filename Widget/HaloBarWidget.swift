@@ -12,11 +12,13 @@ struct Snapshot: Codable {
     var chargingLeft = false, chargingRight = false, chargingCase = false
     var headphones = false
     var noise: String?
+    var noiseMode: String?
+    var modes: [String] = []
     var history: [Int] = []
     var updated: Date
 
     static let sample = Snapshot(name: "Galaxy Buds4 Pro", brand: "samsung", connected: true, left: 82, right: 76, caseLevel: 54,
-                                 noise: "Noise Cancel", history: [100, 96, 91, 88, 84, 80, 76], updated: .now)
+                                 noise: "Noise Cancel", noiseMode: "anc", modes: ["off", "anc", "ambient"], history: [100, 96, 91, 88, 84, 80, 76], updated: .now)
 
     static func load() -> Snapshot? {
         // In the sandbox NSHomeDirectory() is the container; the real home is the part before /Library/Containers.
@@ -103,12 +105,16 @@ struct BatteryView: View {
                             }
                         }
                     }
-                    Text(s.connected ? (s.noise ?? "Connected") : "Not connected · last seen \(s.updated.formatted(.relative(presentation: .named)))")
+                    Text(s.connected ? (family == .systemMedium && !s.modes.isEmpty ? "Connected" : (s.noise ?? "Connected")) : "Not connected · last seen \(s.updated.formatted(.relative(presentation: .named)))")
                         .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .opacity(s.connected ? 1 : 0.55)
                 if family == .systemMedium {
-                    Spark(values: s.history, tint: tint)
+                    if s.connected, !s.modes.isEmpty {
+                        ModeButtons(modes: s.modes, current: s.noiseMode, tint: tint)
+                    } else {
+                        Spark(values: s.history, tint: tint)
+                    }
                 }
             }
         } else {
@@ -118,6 +124,43 @@ struct BatteryView: View {
             }
             .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Noise control buttons. Each is a link to halobar://noise/<mode>, which HaloBar handles in the background.
+struct ModeButtons: View {
+    let modes: [String]
+    let current: String?
+    let tint: Color
+
+    static func info(_ m: String) -> (String, String) {
+        switch m {
+        case "off": ("Off", "person.fill")
+        case "anc": ("Noise Cancel", "person.and.background.dotted")
+        case "ambient": ("Transparency", "person.wave.2.fill")
+        default: ("Adaptive", "waveform.and.person.filled")
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 5) {
+            ForEach(modes, id: \.self) { m in
+                let (title, symbol) = Self.info(m)
+                let on = m == current
+                Link(destination: URL(string: "halobar://noise/\(m)")!) {
+                    HStack(spacing: 6) {
+                        Image(systemName: symbol).font(.system(size: 11)).frame(width: 16)
+                        Text(title).font(.system(size: 11, weight: on ? .semibold : .regular)).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, minHeight: 24)
+                    .foregroundStyle(on ? Color.white : Color.primary)
+                    .background(on ? tint : Color.primary.opacity(0.07), in: Capsule())
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -153,7 +196,7 @@ struct BatteryWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Buds Battery")
-        .description("Battery for your earbuds, case or headphones.")
+        .description("Battery for your earbuds, case or headphones. The medium size adds noise control buttons.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

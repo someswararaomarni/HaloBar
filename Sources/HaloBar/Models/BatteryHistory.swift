@@ -49,6 +49,25 @@ final class BatteryHistory {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.tick() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.tick() }
+        observe()
+    }
+
+    /// Updates the widget as soon as the connection, noise mode or battery changes, not only on the 30 s tick.
+    private func observe() {
+        withObservationTracking {
+            let m = DeviceManager.shared
+            _ = m.session?.status
+            if let s = m.session?.driver.state {
+                _ = (s.noiseMode, s.batteryLeft, s.batteryRight, s.batteryCase, s.chargingLeft, s.chargingRight)
+            }
+        } onChange: { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                guard let self else { return }
+                let m = DeviceManager.shared
+                self.writeWidget(m.session?.status == .connected ? m.session : nil)
+                self.observe()
+            }
+        }
     }
 
     private func file(_ address: String) -> URL {
@@ -106,6 +125,8 @@ final class BatteryHistory {
         var chargingLeft = false, chargingRight = false, chargingCase = false
         var headphones = false
         var noise: String?
+        var noiseMode: String?     // NoiseMode raw value
+        var modes: [String] = []   // noise modes the buds support
         var history: [Int] = []   // lowest bud, last 24 h
         var updated: Date
     }
@@ -121,6 +142,7 @@ final class BatteryHistory {
                                   left: s.batteryLeft, right: s.batteryRight, caseLevel: s.batteryCase,
                                   chargingLeft: s.chargingLeft, chargingRight: s.chargingRight, chargingCase: s.chargingCase,
                                   headphones: session.driver.isHeadphones, noise: s.noiseMode?.shortTitle,
+                                  noiseMode: s.noiseMode?.rawValue, modes: session.driver.capabilities.noiseModes.map(\.rawValue),
                                   history: samples.filter { Date.now.timeIntervalSince($0.t) < 86400 }
                                       .compactMap { [$0.l, $0.r].compactMap { $0 }.min() },
                                   updated: .now)
@@ -132,10 +154,11 @@ final class BatteryHistory {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         if let data = try? enc.encode(snap) { try? data.write(to: Self.widgetFile, options: .atomic) }
-        // Connection changes show right away; battery changes at most every 5 minutes (WidgetKit budget).
-        let connectionChanged = lastWidgetKey.hasPrefix("\(!snap.connected)") || lastWidgetKey.isEmpty
+        // Connection and noise mode changes show right away; battery-only changes at most once a minute.
+        let old = lastWidgetKey
+        let urgent = old.isEmpty || !old.hasPrefix("\(snap.connected)") || !old.contains(snap.noise ?? "§")
         lastWidgetKey = key
-        if connectionChanged || Date.now.timeIntervalSince(lastWidgetReload) > 300 {
+        if urgent || Date.now.timeIntervalSince(lastWidgetReload) > 60 {
             lastWidgetReload = .now
             WidgetCenter.shared.reloadAllTimelines()
         }

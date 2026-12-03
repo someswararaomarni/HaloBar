@@ -20,5 +20,7 @@ cask "halobar" do
 
   zap trash: [
     "~/Library/Preferences/app.halobar.HaloBar.plist",
+    "~/Library/Application Support/HaloBar",
+    "~/Library/Logs/HaloBar.log",
   ]
 end
