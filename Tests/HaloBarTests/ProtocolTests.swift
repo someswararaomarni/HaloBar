@@ -482,9 +482,9 @@ final class CaptureTransport: BudsTransport {
 }
 
 @Test func whatsNewShowsOnlyNewerReleases() {
-    #expect(Tour.whatsNew(since: "1.6.1", upTo: "1.6.2").map(\.title).first == "Right-click menu")
-    #expect(Tour.whatsNew(since: "1.5.3", upTo: "1.6.2").count == 8)
-    #expect(Tour.whatsNew(since: "1.6.2", upTo: "1.6.2").isEmpty)
+    #expect(Tour.whatsNew(since: "1.6.1", upTo: "1.7.0").map(\.title).first == "All your devices' batteries")
+    #expect(Tour.whatsNew(since: "1.5.3", upTo: "1.7.0").count == 9)
+    #expect(Tour.whatsNew(since: "1.7.0", upTo: "1.7.0").isEmpty)
     #expect(Tour.whatsNew(since: "1.6.0", upTo: "1.6.1").count == 3)
 }
 

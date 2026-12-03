@@ -54,9 +54,11 @@ enum Tour {
             Page(symbol: "battery.75percent", colors: [.green, .mint], title: "Battery history & health",
                  text: "Charts for each bud and an estimate of playtime per charge, in the Device tab.", demo: .history),
         ]),
-        ("1.6.2", [
+        ("1.7.0", [
+            Page(symbol: "battery.100percent", colors: [.blue, .teal], title: "All your devices' batteries",
+                 text: "The Device tab now lists every Bluetooth device connected to this Mac with its battery: AirPods, Magic Keyboard, Mouse, Trackpad and more."),
             Page(symbol: "cursorarrow.click.2", colors: [.blue, .indigo], title: "Right-click menu",
-                 text: "Right-click the menu bar icon to switch noise mode, connect or disconnect without opening the panel.", demo: .menu),
+                 text: "Right-click the menu bar icon to switch noise mode, connect or disconnect without opening the panel. Close the panel with ✕ or Esc.", demo: .menu),
             Page(symbol: "paintpalette.fill", colors: [.pink, .orange], title: "Make it yours",
                  text: "Pick your own accent colour and a menu bar icon style in Device → Appearance. Your buds now fly out of the case when they connect.",
                  chips: ["Accent colour", "Battery ring icon", "Connect animation"]),

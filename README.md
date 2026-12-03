@@ -20,6 +20,12 @@ A macOS menu bar app for **Samsung Galaxy Buds, Realme / OnePlus / OPPO, Sony, S
 - **Shortcuts app and Focus:** `halobar://` commands (`noise/anc`, `noise/ambient`, `noise/off`, `noise/cycle`, `connect`, `disconnect`, `game/on`, `find/on`, `open`) for the Shortcuts **Open URL** action; switch noise mode with a Focus through a Personal Automation
 - **Battery history and health:** 24-hour and 7-day chart per bud, estimated playtime per charge, and a warning when one bud drains much faster than the other
 - **Desktop and Notification Center widgets:** battery rings for left, right and the case (or one headset ring), noise mode and a 24-hour battery line
+- **Devices:** every Bluetooth device connected to this Mac with its battery (AirPods, Beats, Magic Keyboard, Mouse, Trackpad and other accessories)
+- **Right-click menu** on the menu bar icon: battery, noise modes, connect / disconnect. Close the panel with ✕ or Esc
+- **Smart battery alerts:** fully charged, and an evening reminder when the case is low
+- **Make it yours:** your own accent colour per pair of buds, menu bar icon styles (earbuds, case, battery ring, percentage only), and buds that fly out of the case when they connect
+- **Welcome tour** for new installs, and a short **What's New** tour after each update
+- **Report how your model works:** opens a pre-filled GitHub issue (no Bluetooth address included) to help verify more buds
 - About window with version, supported brands, privacy notes and links
 - Update notifications: a banner in the panel when a new release is out; one click updates through Homebrew, or downloads and installs it directly if you didn't use Homebrew
 - Diagnostics log in the app and at `~/Library/Logs/HaloBar.log`
@@ -54,11 +60,11 @@ Local install without GitHub: `scripts/install-local.sh`
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/HaloBar.app`.
-- `VERSION=1.6.1 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `VERSION=1.7.0 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
 - `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.6.1` and attach `dist/HaloBar-1.6.1.zip`.
+1. Push this repo to GitHub. Create release `v1.7.0` and attach `dist/HaloBar-1.7.0.zip`.
 2. Copy `Casks/halobar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/halobar`.
 
