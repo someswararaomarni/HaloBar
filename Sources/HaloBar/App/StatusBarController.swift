@@ -22,7 +22,7 @@ final class MenuPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
-    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    override func cancelOperation(_ sender: Any?) { StatusBarController.shared?.close() }
 }
 
 /// Panel background whose hairline border follows Light/Dark mode changes while the app runs
@@ -291,7 +291,7 @@ final class StatusBarController: NSObject {
         }
     }
 
-    private func close() {
+    func close() {
         panel.orderOut(nil)
         manager.panelVisible = false
         statusItem.button?.highlight(false)

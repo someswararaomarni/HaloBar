@@ -140,6 +140,7 @@ struct HeaderView: View {
                     .labelsHidden()
                     .help("Connect or disconnect from this Mac")
             }
+            CloseButton()
         }
     }
 
@@ -550,5 +551,22 @@ struct UpdateBanner: View {
         }
         .padding(10)
         .background(theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Closes the panel; HaloBar keeps running in the menu bar.
+struct CloseButton: View {
+    @StateObject private var hover = HoverState()
+    var body: some View {
+        Button { StatusBarController.shared?.close() } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.secondary)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Color.primary.opacity(hover.on ? 0.14 : 0.07)))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.on = $0 }
+        .help("Close (Esc). HaloBar keeps running in the menu bar")
     }
 }
