@@ -91,6 +91,11 @@ enum PreviewWindow {
         manager.panelVisible = true
         manager.session = args.contains("disconnected") ? nil : session
 
+        // --toast-frames <dir>: the connect toast's animation as PNG frames.
+        if let j = args.firstIndex(of: "--toast-frames"), args.count > j + 1 {
+            ConnectToast.captureFrames(session, to: args[j + 1])
+            return
+        }
         let host = NSHostingView(rootView: PopoverView(manager: manager).background(.regularMaterial))
         let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 372, height: 700),
                          styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)

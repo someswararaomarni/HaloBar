@@ -19,7 +19,16 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     let device: IOBluetoothDevice
     let driver: BudsDriver
     var status: Status = .connecting {
-        didSet { if status == .connected, oldValue != .connected { Buds3D.flyOutPending = Date(); LogFile.append("3D: fly-out queued") } }
+        didSet {
+            guard status == .connected, oldValue != .connected else { return }
+            Buds3D.flyOutPending = Date()
+            // Not for buds that were already connected when HaloBar started.
+            if Date().timeIntervalSince(Self.launched) > 8, !CommandLine.arguments.contains("--preview") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                    if let self, self.status == .connected { ConnectToast.show(self) }
+                }
+            }
+        }
     }
     var logLines: [String] = []
 
@@ -37,6 +46,7 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     }
 
     var address: String { device.addressString ?? "" }
+    static let launched = Date()
 
     func open() {
         if driver.serviceUUIDs.isEmpty && driver.preferredServiceNames.isEmpty && driver.fixedChannels.isEmpty {
