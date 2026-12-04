@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import IOBluetooth
 import Observation
@@ -24,6 +25,7 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
             Buds3D.flyOutPending = Date()
             // Not for buds that were already connected when HaloBar started.
             if Date().timeIntervalSince(Self.launched) > 8, !CommandLine.arguments.contains("--preview") {
+                LogFile.append("Connect pop-up: buds connected")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                     if let self, self.status == .connected { ConnectToast.show(self) }
                 }
@@ -46,7 +48,8 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
     }
 
     var address: String { device.addressString ?? "" }
-    static let launched = Date()
+    /// When HaloBar started (the process's launch, not the first time this is read).
+    static var launched: Date { NSRunningApplication.current.launchDate ?? .distantPast }
 
     func open() {
         if driver.serviceUUIDs.isEmpty && driver.preferredServiceNames.isEmpty && driver.fixedChannels.isEmpty {
