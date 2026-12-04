@@ -56,6 +56,7 @@ enum PreviewWindow {
         }
         if args.contains("--charging-left") { s.chargingLeft = true }
         s.noiseMode = .anc
+        if let m = args.firstIndex(of: "--mode"), args.count > m + 1, let mode = NoiseMode(rawValue: args[m + 1]) { s.noiseMode = mode }
         s.ancLevel = realme ? 0x08 : 1
         s.eqPreset = 1
         s.gameMode = false; s.detectConversations = true; s.detectConversationsDuration = 1

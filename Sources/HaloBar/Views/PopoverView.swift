@@ -310,6 +310,7 @@ struct DisconnectedView: View {
 struct ConnectedView: View {
     let session: BudsSession
     @Binding var tab: Tab
+    @AppStorage("noiseScene") private var noiseScene = true
 
     @ObservedObject private var metrics = PanelMetrics.shared
 
@@ -328,6 +329,9 @@ struct ConnectedView: View {
 
             if !caps.noiseModes.isEmpty {
                 Module(title: "Noise Control") {
+                    if noiseScene {
+                        NoiseScene(mode: state.noiseMode, animating: DeviceManager.shared.panelVisible)
+                    }
                     HStack(spacing: 2) {
                         ForEach(caps.noiseModes) { mode in
                             CircleOption(title: mode.shortTitle, symbol: mode.macSymbol, selected: state.noiseMode == mode) {

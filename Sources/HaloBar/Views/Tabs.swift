@@ -224,6 +224,7 @@ struct DeviceTab: View {
     @AppStorage private var surfaceRaw: String
     @AppStorage("dailySummary") private var dailySummary = true
     @AppStorage("connectToast") private var connectToast = true
+    @AppStorage("noiseScene") private var noiseScene = true
     @AppStorage private var finishRaw: String
     @AppStorage("palette") private var palette: PaletteChoice = .brand
     @AppStorage("glass") private var glass: GlassStyle = .frosted
@@ -402,6 +403,8 @@ struct DeviceTab: View {
                               isOn: smartAlerts) { smartAlerts = $0 }
                     SwitchRow(title: "Daily Summary", caption: "In the evening: how long you listened and how much with Noise Cancelling",
                               isOn: dailySummary) { dailySummary = $0 }
+                    SwitchRow(title: "Noise Control Animation", caption: "A small scene showing what each noise mode does",
+                              isOn: noiseScene) { noiseScene = $0 }
                     SwitchRow(title: "Connect Pop-up", caption: "A pop-up at the top of the screen when your buds connect",
                               isOn: connectToast) { connectToast = $0 }
                     SwitchRow(title: "Connect Animation", caption: "Buds fly out of the case when they connect",
