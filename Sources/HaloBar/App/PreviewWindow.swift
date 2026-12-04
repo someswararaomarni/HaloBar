@@ -55,6 +55,8 @@ enum PreviewWindow {
             if parts.count == 2 { s.wearLeft = wear(parts[0]); s.wearRight = wear(parts[1]) }
         }
         if args.contains("--charging-left") { s.chargingLeft = true }
+        if args.contains("--charging-right") { s.chargingRight = true }
+        if args.contains("--case-idle") { s.chargingCase = false }
         s.noiseMode = .anc
         if let m = args.firstIndex(of: "--mode"), args.count > m + 1, let mode = NoiseMode(rawValue: args[m + 1]) { s.noiseMode = mode }
         s.ancLevel = realme ? 0x08 : 1

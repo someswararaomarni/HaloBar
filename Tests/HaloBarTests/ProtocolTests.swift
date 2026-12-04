@@ -532,3 +532,18 @@ final class CaptureTransport: BudsTransport {
     #expect(SignalTracker.label(-45) == "Very close")
     #expect(SignalTracker.label(-80) == "Further away")
 }
+
+@Test func heroScenePicksFromBudsState() {
+    let s = BudsState()
+    s.wearLeft = .wearing; s.wearRight = .wearing; s.chargingCase = true
+    #expect(HeroScene.kind(s) == .listening)
+    s.wearLeft = .inCase; s.wearRight = .inCase; s.chargingLeft = true; s.chargingRight = true
+    #expect(HeroScene.kind(s) == .budsInCase)
+    s.wearLeft = .outOfEar; s.wearRight = .outOfEar; s.chargingLeft = false; s.chargingRight = false
+    #expect(HeroScene.kind(s) == .caseCable)
+    s.wearLeft = .wearing; s.wearRight = .inCase; s.chargingRight = true
+    #expect(HeroScene.kind(s) == .oneCharging(left: false))
+    let unknown = BudsState()
+    unknown.chargingCase = true   // no wear info: assume they're being listened to
+    #expect(HeroScene.kind(unknown) == .listening)
+}

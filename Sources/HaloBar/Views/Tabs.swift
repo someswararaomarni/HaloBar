@@ -403,7 +403,7 @@ struct DeviceTab: View {
                               isOn: smartAlerts) { smartAlerts = $0 }
                     SwitchRow(title: "Daily Summary", caption: "In the evening: how long you listened and how much with Noise Cancelling",
                               isOn: dailySummary) { dailySummary = $0 }
-                    SwitchRow(title: "Noise Control Animation", caption: "A small scene showing what each noise mode does",
+                    SwitchRow(title: "Listening Scene", caption: "An animated scene above your buds: listening, and charging",
                               isOn: noiseScene) { noiseScene = $0 }
                     SwitchRow(title: "Connect Pop-up", caption: "A pop-up at the top of the screen when your buds connect",
                               isOn: connectToast) { connectToast = $0 }

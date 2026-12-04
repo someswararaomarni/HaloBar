@@ -200,6 +200,7 @@ struct BatteryLabel: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
+            BatteryBar(level: level, charging: charging)
             Text(detail.isEmpty ? " " : detail)
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
@@ -260,5 +261,36 @@ struct OptionChip: View {
         .buttonStyle(PressableStyle())
         .onHover { hover.on = $0 }
         .animation(.snappy(duration: 0.15), value: selected)
+    }
+}
+
+/// Thin bar under each battery level; while charging it fills with a shimmer that sweeps across.
+struct BatteryBar: View {
+    let level: Int?
+    let charging: Bool
+    @Environment(\.budsTheme) private var theme
+    @StateObject private var sweep = Appear()
+
+    var body: some View {
+        let fraction = CGFloat(level ?? 0) / 100
+        let color: Color = (level ?? 100) <= 15 && !charging ? .red : (charging ? .green : theme.accent)
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.08))
+                Capsule().fill(color).frame(width: g.size.width * fraction)
+                    .animation(.easeOut(duration: 0.6), value: fraction)
+                if charging {
+                    LinearGradient(colors: [.clear, .white.opacity(0.7), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 18)
+                        .offset(x: sweep.on ? g.size.width * fraction : -18)
+                        .animation(.linear(duration: 1.3).repeatForever(autoreverses: false), value: sweep.on)
+                        .mask(Capsule().frame(width: g.size.width * fraction).frame(maxWidth: .infinity, alignment: .leading))
+                        .onAppear { DispatchQueue.main.async { sweep.on = true } }
+                        .onDisappear { sweep.on = false }
+                }
+            }
+        }
+        .frame(width: 54, height: 4)
+        .padding(.vertical, 2)
     }
 }

@@ -172,6 +172,7 @@ struct HeroView<Bottom: View>: View {
     let bottom: Bottom
     @AppStorage private var finishRaw: String
     @AppStorage private var surfaceRaw: String
+    @AppStorage("noiseScene") private var noiseScene = true
 
     init(driver: BudsDriver, address: String, state: BudsState?, spinning: Bool, faded: Bool = false,
          @ViewBuilder bottom: () -> Bottom) {
@@ -189,11 +190,15 @@ struct HeroView<Bottom: View>: View {
         look.finish = Finish(rawValue: finishRaw) ?? look.finish
         look.surface = Surface(rawValue: surfaceRaw) ?? .standard
         return VStack(spacing: 4) {
+            if noiseScene, let state, !faded, !driver.isHeadphones {
+                HeroScene(state: state, mode: state.noiseMode, animating: spinning)
+                    .padding(.horizontal, 8)
+            }
             BudsSceneView(look: look, spinning: spinning, connected: state != nil && !faded,
                           caseCharging: state?.chargingCase ?? false,
                           live: Buds3D.LiveState(left: state?.wearLeft ?? .unknown, right: state?.wearRight ?? .unknown,
                                                  chargingLeft: state?.chargingLeft ?? false, chargingRight: state?.chargingRight ?? false))
-                .frame(height: 128)
+                .frame(height: noiseScene && state != nil && !faded && !driver.isHeadphones ? 100 : 128)
                 .saturation(faded ? 0.2 : 1)
                 .opacity(faded ? 0.55 : 1)
                 .help("Drag to turn")
@@ -310,7 +315,6 @@ struct DisconnectedView: View {
 struct ConnectedView: View {
     let session: BudsSession
     @Binding var tab: Tab
-    @AppStorage("noiseScene") private var noiseScene = true
 
     @ObservedObject private var metrics = PanelMetrics.shared
 
@@ -329,9 +333,6 @@ struct ConnectedView: View {
 
             if !caps.noiseModes.isEmpty {
                 Module(title: "Noise Control") {
-                    if noiseScene {
-                        NoiseScene(mode: state.noiseMode, animating: DeviceManager.shared.panelVisible)
-                    }
                     HStack(spacing: 2) {
                         ForEach(caps.noiseModes) { mode in
                             CircleOption(title: mode.shortTitle, symbol: mode.macSymbol, selected: state.noiseMode == mode) {
