@@ -205,7 +205,7 @@ struct HeroView<Bottom: View>: View {
                           caseCharging: state?.chargingCase ?? false,
                           live: Buds3D.LiveState(left: state?.wearLeft ?? .unknown, right: state?.wearRight ?? .unknown,
                                                  chargingLeft: state?.chargingLeft ?? false, chargingRight: state?.chargingRight ?? false))
-                .frame(height: noiseScene && state != nil && !faded && !driver.isHeadphones ? 100 : 128)
+                .frame(height: noiseScene && state != nil && !faded && !driver.isHeadphones ? (PanelMetrics.compact ? 78 : 100) : 128)
                 .saturation(faded ? 0.2 : 1)
                 .opacity(faded ? 0.55 : 1)
                 .help("Drag to turn")
@@ -327,7 +327,7 @@ struct ConnectedView: View {
 
     /// Room left for the tab content after everything else in the panel (measured), on this screen.
     var tabMaxHeight: CGFloat {
-        max(200, (NSScreen.main?.visibleFrame.height ?? 900) - metrics.chrome - 16)
+        max(PanelMetrics.compact ? 150 : 200, PanelMetrics.available - metrics.chrome)
     }
 
     var body: some View {
@@ -627,9 +627,18 @@ final class PanelMetrics: ObservableObject {
     var tab: CGFloat = 0 { didSet { update() } }
     @Published private(set) var chrome: CGFloat = 600
 
+    /// Room the panel may use on this screen.
+    static var available: CGFloat { (NSScreen.main?.visibleFrame.height ?? 900) - 16 }
+    /// Shorter screens (13–14" MacBooks) get a more compact battery card so the tabs keep room.
+    static var compact: Bool { available < 900 }
+
     private func update() {
         guard total > 0, tab > 0 else { return }
-        let c = (total - tab).rounded()
-        if abs(c - chrome) > 2 { chrome = c }
+        var c = (total - tab).rounded()
+        // If the content still comes out taller than the screen allows (the measured chrome lags a frame
+        // behind after a tab switch), take the overflow off the tab as well.
+        let overflow = total - Self.available
+        if overflow > 1 { c = max(c, chrome + overflow.rounded(.up)) }
+        if abs(c - chrome) > 2 || overflow > 1 { chrome = c }
     }
 }

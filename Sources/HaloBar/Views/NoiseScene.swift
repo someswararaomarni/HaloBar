@@ -55,7 +55,7 @@ struct HeroScene: View {
                     Image(systemName: "bolt.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(theme.accent).tag(1)
                 }
             }
-            .frame(height: 104)
+            .frame(height: PanelMetrics.compact ? 86 : 104)
             Text(Self.caption(kind, mode))
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                 .contentTransition(.opacity)
