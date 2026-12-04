@@ -547,3 +547,12 @@ final class CaptureTransport: BudsTransport {
     unknown.chargingCase = true   // no wear info: assume they're being listened to
     #expect(HeroScene.kind(unknown) == .listening)
 }
+
+@Test func thunderMythFollowsBudsState() {
+    #expect(ToyBattle.mode(for: .listening, noise: .anc) == .anc)
+    #expect(ToyBattle.mode(for: .listening, noise: .ambient) == .ambient)
+    #expect(ToyBattle.mode(for: .listening, noise: .adaptive) == .adaptive)
+    #expect(ToyBattle.mode(for: .listening, noise: nil) == .off)
+    #expect(ToyBattle.mode(for: .budsInCase, noise: .anc) == .charging)
+    #expect(ToyBattle.mode(for: .oneCharging(left: true), noise: .anc) == .charging)
+}

@@ -173,6 +173,7 @@ struct HeroView<Bottom: View>: View {
     @AppStorage private var finishRaw: String
     @AppStorage private var surfaceRaw: String
     @AppStorage("noiseScene") private var noiseScene = true
+    @AppStorage("sceneStyle") private var sceneStyle = SceneStyle.everyday.rawValue
 
     init(driver: BudsDriver, address: String, state: BudsState?, spinning: Bool, faded: Bool = false,
          @ViewBuilder bottom: () -> Bottom) {
@@ -191,8 +192,14 @@ struct HeroView<Bottom: View>: View {
         look.surface = Surface(rawValue: surfaceRaw) ?? .standard
         return VStack(spacing: 4) {
             if noiseScene, let state, !faded, !driver.isHeadphones {
-                HeroScene(state: state, mode: state.noiseMode, animating: spinning)
-                    .padding(.horizontal, 8)
+                Group {
+                    if SceneStyle(rawValue: sceneStyle) == .thunder {
+                        ThunderScene(state: state, mode: state.noiseMode, animating: spinning)
+                    } else {
+                        HeroScene(state: state, mode: state.noiseMode, animating: spinning)
+                    }
+                }
+                .padding(.horizontal, 8)
             }
             BudsSceneView(look: look, spinning: spinning, connected: state != nil && !faded,
                           caseCharging: state?.chargingCase ?? false,

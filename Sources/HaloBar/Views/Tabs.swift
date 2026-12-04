@@ -225,6 +225,7 @@ struct DeviceTab: View {
     @AppStorage("dailySummary") private var dailySummary = true
     @AppStorage("connectToast") private var connectToast = true
     @AppStorage("noiseScene") private var noiseScene = true
+    @AppStorage("sceneStyle") private var sceneStyle = SceneStyle.everyday.rawValue
     @AppStorage private var finishRaw: String
     @AppStorage("palette") private var palette: PaletteChoice = .brand
     @AppStorage("glass") private var glass: GlassStyle = .frosted
@@ -344,6 +345,14 @@ struct DeviceTab: View {
                             }
                             ColorPicker("", selection: accentBinding, supportsOpacity: false).labelsHidden()
                         }
+                    }
+                    HStack {
+                        Text("Scene style").font(.system(size: 12))
+                        Spacer()
+                        Picker("", selection: $sceneStyle) {
+                            ForEach(SceneStyle.allCases) { Text($0.title).tag($0.rawValue) }
+                        }
+                        .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
                     }
                     HStack {
                         Text("Menu bar icon").font(.system(size: 12))
