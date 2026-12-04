@@ -9,6 +9,7 @@ final class PendingChange: ObservableObject {
 struct SoundTab: View {
     let driver: BudsDriver
     @StateObject private var pendingHiRes = PendingChange()
+    @ObservedObject private var mic = MicRouter.shared
 
     var body: some View {
         let state = driver.state
@@ -21,6 +22,23 @@ struct SoundTab: View {
                             OptionChip(title: p.title, selected: state.eqPreset == p.id) { driver.setEqualizer(p.id) }
                         }
                     }
+                }
+            }
+
+            Module(title: "Microphone") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker("Microphone", selection: $mic.choice) {
+                        Text("Mac").tag(MicRouter.Choice.mac)
+                        Text("Earbuds").tag(MicRouter.Choice.earbuds)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    Text(mic.choice == .mac
+                         ? "Keeps music in full quality. Calls use the Mac's microphone."
+                         : "Calls use the earbuds' mic. Audio drops to call quality while the mic is in use.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

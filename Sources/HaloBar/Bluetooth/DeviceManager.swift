@@ -58,6 +58,7 @@ final class DeviceManager: NSObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.ensureSession() }
             }
             autoSwitcher = AutoSwitcher(manager: self)
+            MicRouter.shared.start()
         }
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.checkLowBattery()
