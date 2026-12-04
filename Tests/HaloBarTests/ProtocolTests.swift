@@ -487,6 +487,7 @@ final class CaptureTransport: BudsTransport {
     #expect(Tour.whatsNew(since: "1.7.0", upTo: "1.7.0").isEmpty)
     #expect(Tour.whatsNew(since: "1.7.0", upTo: "1.7.1").count == 5)
     #expect(Tour.whatsNew(since: "1.7.0", upTo: "1.7.1").first?.title == "Find by signal")
+    #expect(Tour.whatsNew(since: "1.7.1", upTo: "1.7.2").count == 3)
     #expect(Tour.whatsNew(since: "1.6.0", upTo: "1.6.1").count == 3)
 }
 

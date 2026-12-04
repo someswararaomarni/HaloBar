@@ -81,6 +81,14 @@ enum Tour {
             Page(symbol: "stethoscope", colors: [.teal, .blue], title: "Troubleshooter",
                  text: "Buds not working? Device → HaloBar → Troubleshoot checks each step from Bluetooth to the control channel and fixes the first problem it finds."),
         ]),
+        ("1.7.2", [
+            Page(symbol: "rectangle.topthird.inset.filled", colors: [.purple, .blue], title: "Connect pop-up",
+                 text: "When your buds connect, a pop-up drops from the top of the screen with your spinning 3D buds and their battery. Click it to open HaloBar."),
+            Page(symbol: "figure.walk", colors: [.teal, .green], title: "A scene for every moment",
+                 text: "The battery card now shows what your buds are doing: working at a desk or walking outside, with noise control blocking or letting in the world, and charging scenes when they're in the case."),
+            Page(symbol: "bolt.fill", colors: [.indigo, .purple], title: "Thunder Myth",
+                 text: "Prefer a battle? Device → Appearance → Scene style → Thunder Myth: a toy thunder god shields you from a roaring frost giant."),
+        ]),
     ]
 
     static func whatsNew(since old: String, upTo current: String) -> [Page] {

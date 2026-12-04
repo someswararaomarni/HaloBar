@@ -31,6 +31,9 @@ brew install --cask someswararaomarni/tap/halobar
 - Brand themes, tuned for Light and Dark Mode: Galaxy violet (Samsung), crimson (OnePlus), teal (Realme / OPPO), graphite (Sony), sky blue (Soundcore), dotted black-and-white (Nothing), copper (Huawei), coral (Pixel), magenta (Xiaomi / Redmi), lime (JBL), electric blue (Noise). Or use your system accent colour
 - Panel material: Frosted, Liquid Glass (macOS 26+) or Solid, with a Light / Dark / System override
 - Battery for left, right and the case, with charging and in-ear status, and a forecast of when they'll run out
+- **Connect pop-up:** a pill drops from the top of the screen when your buds connect, with the spinning 3D buds and battery rings
+- **Living battery card:** an illustrated scene above the 3D buds: working at a desk or walking outside, with noise control blocking or letting in voices and wind, and charging scenes for the case. Or switch to **Thunder Myth**, a toy Norse thunder god shielding you from a frost giant
+- Battery bars with a charging shimmer
 - **Find by signal:** a live radar with warmer / colder while you search for a lost bud
 - Noise control: Off, Noise Cancelling, Transparency, Adaptive, with ANC strength and ambient level where the model has them
 - Equalizer presets, Voice Detect, sidetone, touch lock, seamless switching (Samsung)
@@ -89,12 +92,12 @@ Local install without GitHub: `scripts/install-local.sh`
 ## Build
 - `scripts/test.sh` runs the unit tests (it points swift-testing at its plugin when only the Command Line Tools are installed).
 - `scripts/build.sh` builds a universal `dist/HaloBar.app`.
-- `VERSION=1.7.1 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
+- `VERSION=1.7.2 GITHUB_REPO=you/HaloBar scripts/package.sh` creates the release zip and `Casks/halobar.rb`.
 - `open -n dist/HaloBar.app --args --preview samsung --frames <dir>` then `swift scripts/make-gif.swift <dir> docs/halobar.gif 340 0.1 0.465` rebuilds the README GIF.
 - `open -n dist/HaloBar.app --args --preview samsung` opens the UI with demo data. Add `realme`, `dark`, `--model "Galaxy Buds FE"` or `basic` to try other looks and models.
 
 ## Publishing to Homebrew
-1. Push this repo to GitHub. Create release `v1.7.1` and attach `dist/HaloBar-1.7.1.zip`.
+1. Push this repo to GitHub. Create release `v1.7.2` and attach `dist/HaloBar-1.7.2.zip`.
 2. Copy `Casks/halobar.rb` into the `Casks/` folder of the `homebrew-tap` repo.
 3. Anyone can then run `brew install --cask someswararaomarni/tap/halobar`.
 
