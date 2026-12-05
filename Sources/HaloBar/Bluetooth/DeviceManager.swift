@@ -158,6 +158,7 @@ final class DeviceManager: NSObject {
 
     @objc private func deviceConnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         guard Self.driver(for: device) != nil, !CommandLine.arguments.contains("--preview") else { return }
+        PairAssistant.shared.budsConnected(device)
         watchDisconnect(device)
         refresh()
         // Give macOS a moment to bring up the audio profiles before opening the control channel.

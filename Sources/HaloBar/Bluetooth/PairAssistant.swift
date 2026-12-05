@@ -8,7 +8,7 @@ import SwiftUI
 /// Buds in pairing mode send a Google Fast Pair Bluetooth LE signal (service 0xFE2C with a
 /// 3-byte model ID). That signal doesn't carry the buds' classic Bluetooth address, so when it's
 /// seen HaloBar runs a short classic search to find the unpaired buds by name, then pairs them.
-final class PairAssistant: NSObject, CBCentralManagerDelegate, IOBluetoothDeviceInquiryDelegate, ObservableObject {
+final class PairAssistant: NSObject, CBCentralManagerDelegate, ObservableObject {
     static let shared = PairAssistant()
     static var enabled: Bool { UserDefaults.standard.object(forKey: "pairToast") as? Bool ?? true }
 
@@ -18,9 +18,6 @@ final class PairAssistant: NSObject, CBCentralManagerDelegate, IOBluetoothDevice
     @Published var name: String?
 
     private var central: CBCentralManager?
-    private var inquiry: IOBluetoothDeviceInquiry?
-    private var pairer: IOBluetoothDevicePair?
-    private var candidate: IOBluetoothDevice?
     private var lastSignal: Date?
     private var dismissedUntilGone = false
     private var active = false
@@ -34,7 +31,7 @@ final class PairAssistant: NSObject, CBCentralManagerDelegate, IOBluetoothDevice
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.checkGone() }
     }
 
-    /// From the menu: search for buds in pairing mode even without a Fast Pair signal.
+    /// From the menu: opens Bluetooth settings and waits for new buds to connect.
     func pairNew() {
         dismissedUntilGone = false
         begin(manual: true)
@@ -53,94 +50,51 @@ final class PairAssistant: NSObject, CBCentralManagerDelegate, IOBluetoothDevice
         // Only when it's close by, so a neighbour's buds don't pop up.
         guard rssi.intValue > -75, rssi.intValue != 127 else { return }
         lastSignal = Date()
+        let bleName = (ad[CBAdvertisementDataLocalNameKey] as? String) ?? p.name
         guard Self.enabled, !dismissedUntilGone, !active else { return }
         LogFile.append("Pair: Fast Pair model \(data.map { String(format: "%02X", $0) }.joined()) in pairing mode, RSSI \(rssi)")
         begin(manual: false)
+        if let bleName, !bleName.isEmpty { name = bleName }
     }
 
     private func checkGone() {
         guard let last = lastSignal, Date().timeIntervalSince(last) > 25 else { return }
         lastSignal = nil
         dismissedUntilGone = false
-        if active, [.looking, .ready, .notFound].contains(phase) { finish(after: 0) }
-    }
-
-    // MARK: Finding the buds
-
-    private func begin(manual: Bool) {
-        active = true
-        candidate = nil
-        name = nil
-        phase = .looking
-        PairToast.show()
-        search()
-    }
-
-    private func search() {
-        inquiry?.stop()
-        let q = IOBluetoothDeviceInquiry(delegate: self)
-        q?.inquiryLength = 8
-        q?.updateNewDeviceNames = true
-        q?.setSearchCriteria(BluetoothServiceClassMajor(kBluetoothServiceClassMajorAny),
-                             majorDeviceClass: BluetoothDeviceClassMajor(kBluetoothDeviceClassMajorAudio),
-                             minorDeviceClass: BluetoothDeviceClassMinor(kBluetoothDeviceClassMinorAny))
-        inquiry = q
-        if q?.start() != kIOReturnSuccess { phase = .notFound }
-    }
-
-    private func consider(_ device: IOBluetoothDevice) {
-        guard candidate == nil, !device.isPaired(), let n = device.name, !n.isEmpty,
-              let driver = DeviceManager.driver(forName: n) else { return }
-        candidate = device
-        name = n
-        _ = driver
-        LogFile.append("Pair: found \(n) (\(device.addressString ?? "?"))")
-        withAnimation(.snappy) { phase = .ready }
-        inquiry?.stop()
-    }
-
-    func deviceInquiryDeviceFound(_ sender: IOBluetoothDeviceInquiry!, device: IOBluetoothDevice!) {
-        if let device { consider(device) }
-    }
-
-    func deviceInquiryDeviceNameUpdated(_ sender: IOBluetoothDeviceInquiry!, device: IOBluetoothDevice!, devicesRemaining: UInt32) {
-        if let device { consider(device) }
-    }
-
-    func deviceInquiryComplete(_ sender: IOBluetoothDeviceInquiry!, error: IOReturn, aborted: Bool) {
-        guard sender === inquiry, candidate == nil, active, phase == .looking else { return }
-        withAnimation(.snappy) { phase = .notFound }
+        if active, phase == .ready { finish(after: 0) }
     }
 
     // MARK: Pairing
 
+    // macOS no longer lets apps search for unpaired classic Bluetooth devices (the search ends at once
+    // with nothing), so the pairing itself happens in Bluetooth settings, where the buds are listed
+    // under Nearby Devices. The pop-up takes you there and closes once they connect.
+
+    private func begin(manual: Bool) {
+        active = true
+        name = nil
+        withAnimation(.snappy) { phase = manual ? .pairing : .ready }
+        PairToast.show()
+        if manual { openSettings() }
+    }
+
     func pair() {
-        guard let device = candidate else { retry(); return }
         withAnimation(.snappy) { phase = .pairing }
-        let p = IOBluetoothDevicePair(device: device)
-        p?.delegate = self
-        pairer = p
-        if p?.start() != kIOReturnSuccess { withAnimation(.snappy) { phase = .failed } }
+        openSettings()
     }
 
-    @objc func devicePairingFinished(_ sender: Any!, error: IOReturn) {
-        guard let device = candidate else { return }
-        if error == kIOReturnSuccess {
-            LogFile.append("Pair: paired \(device.name ?? "")")
-            withAnimation(.snappy) { phase = .paired }
-            device.openConnection()
-            DeviceManager.shared.refresh()
-            finish(after: 2)
-        } else {
-            LogFile.append("Pair: failed, error \(error)")
-            withAnimation(.snappy) { phase = .failed }
-        }
+    private func openSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") { NSWorkspace.shared.open(url) }
     }
 
-    func retry() {
-        candidate = nil
-        withAnimation(.snappy) { phase = .looking }
-        search()
+    /// Supported buds connected: if the pop-up is waiting on them, show they're paired and close it.
+    func budsConnected(_ device: IOBluetoothDevice) {
+        guard active else { return }
+        if let n = device.name { name = n }
+        LogFile.append("Pair: \(device.name ?? "buds") connected")
+        withAnimation(.snappy) { phase = .paired }
+        dismissedUntilGone = true
+        finish(after: 2)
     }
 
     /// The ✕ button: hide it, and don't offer these buds again until they leave pairing mode.
@@ -150,11 +104,9 @@ final class PairAssistant: NSObject, CBCentralManagerDelegate, IOBluetoothDevice
     }
 
     private func finish(after seconds: Double) {
-        inquiry?.stop()
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
             PairToast.hide()
             active = false
-            candidate = nil
         }
     }
 }
@@ -223,7 +175,7 @@ struct PairToastView: View {
         switch assistant.phase {
         case .looking: return "Ready to pair · finding them…"
         case .ready: return "Ready to pair with this Mac"
-        case .pairing: return "Pairing…"
+        case .pairing: return "In Bluetooth settings, click Connect next to \(assistant.name ?? "your buds")."
         case .paired: return "Paired. Connecting…"
         case .failed: return "Couldn't pair. Keep the case open and try again."
         case .notFound: return "Couldn't find them. Keep the case open near your Mac."
@@ -252,12 +204,14 @@ struct PairToastView: View {
             }
             Spacer(minLength: 4)
             switch phase {
-            case .looking, .pairing:
+            case .looking:
                 ProgressView().controlSize(.small).tint(.white)
+            case .pairing:
+                pill("Open", prominent: false) { assistant.pair() }
             case .ready:
                 pill("Pair", prominent: true) { assistant.pair() }
             case .failed, .notFound:
-                pill("Try Again", prominent: false) { assistant.retry() }
+                pill("Open", prominent: false) { assistant.pair() }
             case .paired:
                 EmptyView()
             }
