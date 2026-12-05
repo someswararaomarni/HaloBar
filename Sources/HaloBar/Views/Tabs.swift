@@ -249,6 +249,7 @@ struct DeviceTab: View {
     @AppStorage("volumeWarningLimit") private var volumeWarningLimit = VolumeGuard.defaultLimit
     @AppStorage("noiseScene") private var noiseScene = true
     @AppStorage("sceneStyle") private var sceneStyle = SceneStyle.everyday.rawValue
+    @AppStorage("seasonalScene") private var seasonalScene = "auto"
     @AppStorage private var finishRaw: String
     @AppStorage("palette") private var palette: PaletteChoice = .brand
     @AppStorage("glass") private var glass: GlassStyle = .frosted
@@ -374,6 +375,17 @@ struct DeviceTab: View {
                         Spacer()
                         Picker("", selection: $sceneStyle) {
                             ForEach(SceneStyle.allCases) { Text($0.title).tag($0.rawValue) }
+                        }
+                        .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
+                    }
+                    HStack {
+                        Text("Seasonal touches").font(.system(size: 12))
+                        Spacer()
+                        Picker("", selection: $seasonalScene) {
+                            Text("Auto (\(Season.on(.now).title))").tag("auto")
+                            Text("Off").tag(Season.none.rawValue)
+                            Divider()
+                            ForEach(Season.allCases.filter { $0 != .none }) { Text($0.title).tag($0.rawValue) }
                         }
                         .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
                     }

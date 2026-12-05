@@ -435,6 +435,7 @@ struct ThunderScene: View {
         VStack(spacing: 2) {
             ThunderView(mode: ToyBattle.mode(for: kind, noise: mode), accent: NSColor(theme.accent), playing: animating)
                 .frame(height: PanelMetrics.compact ? 104 : 130)
+                .overlay(SeasonOverlay(animating: animating))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .allowsHitTesting(false)
             Text(HeroScene.caption(kind, mode))

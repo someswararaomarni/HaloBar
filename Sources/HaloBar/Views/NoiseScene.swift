@@ -56,6 +56,7 @@ struct HeroScene: View {
                 }
             }
             .frame(height: PanelMetrics.compact ? 86 : 104)
+            .overlay(SeasonOverlay(animating: animating))
             Text(Self.caption(kind, mode))
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                 .contentTransition(.opacity)
