@@ -456,6 +456,21 @@ enum Buds3D {
         }
     }
 
+    /// How far left and right of the case each bud sits, per scene, so the buds stand right above
+    /// the Left and Right labels however wide or short the view is.
+    static var homeX: [ObjectIdentifier: CGFloat] = [:]
+
+    /// Places the buds for a view of this width-to-height ratio. The labels below sit at 1/6 and 5/6
+    /// of the width, so the buds go two thirds of the way from the centre to the edge.
+    static func fit(_ scene: SCNScene, aspect: CGFloat, live: LiveState) {
+        let halfWidth = 6.6 * tan(15 * CGFloat.pi / 180) * aspect   // camera: 30° vertical view, 6.6 away
+        let x = min(max(halfWidth * 2 / 3, 2.2), 7)
+        let key = ObjectIdentifier(scene)
+        guard abs((homeX[key] ?? 0) - x) > 0.02 else { return }
+        homeX[key] = x
+        apply(scene, live, animated: false)
+    }
+
     struct LiveState: Equatable {
         var left: WearState = .unknown, right: WearState = .unknown
         var chargingLeft = false, chargingRight = false
@@ -464,8 +479,9 @@ enum Buds3D {
     /// Buds react to what they report: in the case they settle into it, out of the ear they lie tilted,
     /// and while charging they glow softly.
     static func apply(_ scene: SCNScene, _ s: LiveState, animated: Bool = true) {
-        for (side, wear, charging, home) in [("left", s.left, s.chargingLeft, SCNVector3(-2.45, 0.05, 0)),
-                                             ("right", s.right, s.chargingRight, SCNVector3(2.45, 0.05, 0))] {
+        let x = homeX[ObjectIdentifier(scene)] ?? 2.45
+        for (side, wear, charging, home) in [("left", s.left, s.chargingLeft, SCNVector3(-x, 0.05, 0)),
+                                             ("right", s.right, s.chargingRight, SCNVector3(x, 0.05, 0))] {
             guard let holder = scene.rootNode.childNode(withName: side + "Holder", recursively: true) else { continue }
             let sign: CGFloat = side == "left" ? 1 : -1
             let target: (SCNVector3, CGFloat, CGFloat)   // position, scale, tilt
@@ -557,8 +573,22 @@ struct BudsSceneView: NSViewRepresentable {
     final class Coordinator { var look: BudsLook?; var live: Buds3D.LiveState? }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    /// Re-places the buds whenever the view changes size.
+    final class FittingView: SCNView {
+        var live = Buds3D.LiveState()
+        var headphones = false
+        override func layout() {
+            super.layout()
+            fitBuds()
+        }
+        func fitBuds() {
+            guard !headphones, let scene, bounds.height > 1 else { return }
+            Buds3D.fit(scene, aspect: bounds.width / bounds.height, live: live)
+        }
+    }
+
     func makeNSView(context: Context) -> SCNView {
-        let v = SCNView(frame: .zero, options: nil)
+        let v = FittingView(frame: .zero, options: nil)
         v.backgroundColor = .clear
         v.wantsLayer = true
         v.layer?.isOpaque = false
@@ -591,6 +621,11 @@ struct BudsSceneView: NSViewRepresentable {
             // Animate only while the view is playing; otherwise SceneKit actions would never run.
             Buds3D.apply(scene, live, animated: context.coordinator.live != nil && spinning)
             context.coordinator.live = live
+        }
+        if let f = v as? FittingView {
+            f.live = live
+            f.headphones = look.headphones
+            f.fitBuds()
         }
         Buds3D.setLED(scene, charging: caseCharging)
         v.isPlaying = spinning
