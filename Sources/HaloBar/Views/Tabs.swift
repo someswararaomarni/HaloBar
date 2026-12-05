@@ -242,6 +242,7 @@ struct DeviceTab: View {
     @AppStorage private var surfaceRaw: String
     @AppStorage("dailySummary") private var dailySummary = true
     @AppStorage("connectToast") private var connectToast = true
+    @AppStorage("pairToast") private var pairToast = true
     @AppStorage("volumeWarning") private var volumeWarning = true
     @AppStorage("volumeWarningLimit") private var volumeWarningLimit = VolumeGuard.defaultLimit
     @AppStorage("noiseScene") private var noiseScene = true
@@ -446,6 +447,8 @@ struct DeviceTab: View {
                         .controlSize(.small)
                         .font(.system(size: 12))
                     }
+                    SwitchRow(title: "Pairing Pop-up", caption: "Offers to pair supported buds when their case is in pairing mode nearby",
+                              isOn: pairToast) { pairToast = $0 }
                     SwitchRow(title: "Connect Animation", caption: "Buds fly out of the case when they connect",
                               isOn: connectAnimation) { connectAnimation = $0 }
                     DisclosureGroup(isExpanded: $showLog) {

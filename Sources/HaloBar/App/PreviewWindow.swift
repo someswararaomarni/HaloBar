@@ -94,6 +94,12 @@ enum PreviewWindow {
         manager.panelVisible = true
         manager.session = args.contains("disconnected") ? nil : session
 
+        // --pair-toast <phase> <path>: the pairing pop-up.
+        if let j = args.firstIndex(of: "--pair-toast"), args.count > j + 2 {
+            let phases: [String: PairAssistant.Phase] = ["looking": .looking, "ready": .ready, "pairing": .pairing,
+                                                         "paired": .paired, "failed": .failed, "notFound": .notFound]
+            PairToast.snapshot(phase: phases[args[j + 1]] ?? .ready, to: args[j + 2])
+        }
         // --volume-toast: shows the loud-volume pop-up.
         if let j = args.firstIndex(of: "--volume-toast"), args.count > j + 1 {
             VolumeToast.show(percent: 75, limit: VolumeGuard.limit)

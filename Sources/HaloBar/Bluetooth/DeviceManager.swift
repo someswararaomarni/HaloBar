@@ -60,6 +60,7 @@ final class DeviceManager: NSObject {
             autoSwitcher = AutoSwitcher(manager: self)
             MicRouter.shared.start()
             VolumeGuard.shared.start()
+            PairAssistant.shared.start()
         }
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.checkLowBattery()
@@ -77,8 +78,9 @@ final class DeviceManager: NSObject {
         startSession(connected.device)
     }
 
-    static func driver(for device: IOBluetoothDevice) -> BudsDriver? {
-        let name = device.name ?? ""
+    static func driver(for device: IOBluetoothDevice) -> BudsDriver? { driver(forName: device.name ?? "") }
+
+    static func driver(forName name: String) -> BudsDriver? {
         if OppoDriver.matches(name) { return OppoDriver(name: name) }
         if let m = SonyDriver.Model.detect(name) { return SonyDriver(model: m) }
         if SoundcoreDriver.matches(name) { return SoundcoreDriver(name: name) }

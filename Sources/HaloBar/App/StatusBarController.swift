@@ -309,6 +309,7 @@ final class StatusBarController: NSObject {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open HaloBar", action: #selector(menuOpen), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Pair New Buds…", action: #selector(menuPairNew), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Troubleshoot…", action: #selector(menuTroubleshoot), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit HaloBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
@@ -324,6 +325,7 @@ final class StatusBarController: NSObject {
     @objc private func menuPhone() { Commands.sendToPhone() }
     @objc private func menuOpen() { open() }
     @objc private func menuTroubleshoot() { Troubleshooter.show() }
+    @objc private func menuPairNew() { PairAssistant.shared.pairNew() }
     /// Connects the chosen buds; if other buds are connected, they're disconnected first (switching).
     @objc private func menuConnectTo(_ item: NSMenuItem) {
         guard let id = item.representedObject as? String, let buds = manager.devices.first(where: { $0.id == id }),
