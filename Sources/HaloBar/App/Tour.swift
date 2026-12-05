@@ -89,6 +89,18 @@ enum Tour {
             Page(symbol: "bolt.fill", colors: [.indigo, .purple], title: "Thunder Myth",
                  text: "Prefer a battle? Device → Appearance → Scene style → Thunder Myth: a toy thunder god shields you from a roaring frost giant."),
         ]),
+        ("1.8.0", [
+            Page(symbol: "earbuds", colors: [.blue, .teal], title: "Pairing pop-up",
+                 text: "Put supported buds in pairing mode nearby and a pop-up offers to pair them. Press Pair, click Connect in Bluetooth settings, and it takes care of the rest."),
+            Page(symbol: "music.quarternote.3", colors: [.orange, .pink], title: "Sound themes",
+                 text: "Chimes for connect, disconnect, fully charged and low battery. Pick Soft, Hero, Thunder, Cosmic or Arcade in Device → HaloBar → Sounds."),
+            Page(symbol: "snowflake", colors: [.cyan, .indigo], title: "Seasonal touches",
+                 text: "The battery card dresses up for the season: kites at Sankranti, colour at Holi, rain in the monsoon, diyas at Diwali, snow in winter. Change it in Appearance."),
+            Page(symbol: "mic.fill", colors: [.green, .teal], title: "Microphone choice",
+                 text: "HaloBar keeps the Mac's mic by default, so your music stays in full quality. Switch to the earbuds' mic in Sound → Microphone."),
+            Page(symbol: "ear.trianglebadge.exclamationmark", colors: [.orange, .red], title: "Loud volume warning",
+                 text: "Turn the buds up past 60% and a pop-up reminds you to protect your hearing, with a one-click Lower button. Set the limit in Device → HaloBar."),
+        ]),
     ]
 
     static func whatsNew(since old: String, upTo current: String) -> [Page] {
