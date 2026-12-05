@@ -436,16 +436,19 @@ enum Buds3D {
         let box = scene.rootNode.childNode(withName: "case", recursively: true)
         for (name, side) in [("leftHolder", -1.0), ("rightHolder", 1.0)] {
             guard let h = scene.rootNode.childNode(withName: name, recursively: true) else { continue }
-            let home = h.position
+            // Lands where its live state has put it (in the case it lands smaller and faded).
+            let home = h.position, homeScale = h.scale.x, homeOpacity = h.opacity
+            h.removeAction(forKey: "place")
             h.position = SCNVector3(0.0, -0.1, 0)
             h.scale = SCNVector3(0.35, 0.35, 0.35)
             h.opacity = 0
             let rise = SCNAction.group([.move(to: SCNVector3(side * 0.5, 1.15, 0.3), duration: 0.45),
                                         .fadeIn(duration: 0.25), .scale(to: 0.8, duration: 0.45)])
             rise.timingMode = .easeOut
-            let glide = SCNAction.group([.move(to: home, duration: 0.55), .scale(to: 1, duration: 0.55)])
+            let glide = SCNAction.group([.move(to: home, duration: 0.55), .scale(to: homeScale, duration: 0.55),
+                                        .fadeOpacity(to: homeOpacity, duration: 0.55)])
             glide.timingMode = .easeInEaseOut
-            h.runAction(.sequence([.wait(duration: 0.15 + (side > 0 ? 0.12 : 0)), rise, glide]))
+            h.runAction(.sequence([.wait(duration: 0.15 + (side > 0 ? 0.12 : 0)), rise, glide]), forKey: "place")
         }
         if let box {
             let pop = SCNAction.sequence([.scale(to: 0.98, duration: 0.12), .scale(to: 0.92, duration: 0.25)])
@@ -467,14 +470,19 @@ enum Buds3D {
             let sign: CGFloat = side == "left" ? 1 : -1
             let target: (SCNVector3, CGFloat, CGFloat)   // position, scale, tilt
             switch wear {
-            case .inCase: target = (SCNVector3(sign * -0.4, 0.78, 0.15), 0.45, 0)   // peeking out of the case
+            // Stays in its own slot, so left, case and right always line up with the labels below;
+            // it sits a little lower and smaller, and fades, to show it's put away.
+            case .inCase: target = (SCNVector3(home.x, home.y - 0.2, home.z), 0.8, 0)
             case .outOfEar: target = (SCNVector3(home.x, home.y - 0.25, home.z), 1, sign * -0.45)   // lying tipped over
             default: target = (home, 1, 0)
             }
             let yaw: CGFloat = side == "left" ? 0 : .pi
+            let opacity: CGFloat = wear == .inCase ? 0.4 : 1
+            _ = sign
             if animated {
                 let move = SCNAction.group([.move(to: target.0, duration: 0.6), .scale(to: target.1, duration: 0.6),
-                                            .rotateTo(x: 0, y: yaw, z: target.2, duration: 0.6)])
+                                            .rotateTo(x: 0, y: yaw, z: target.2, duration: 0.6),
+                                            .fadeOpacity(to: opacity, duration: 0.6)])
                 move.timingMode = .easeInEaseOut
                 holder.runAction(move, forKey: "place")
             } else {
@@ -482,6 +490,7 @@ enum Buds3D {
                 holder.position = target.0
                 holder.scale = SCNVector3(target.1, target.1, target.1)
                 holder.eulerAngles = SCNVector3(0, yaw, target.2)
+                holder.opacity = opacity
             }
             setGlow(holder, on: charging)
         }
