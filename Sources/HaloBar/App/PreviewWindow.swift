@@ -94,6 +94,11 @@ enum PreviewWindow {
         manager.panelVisible = true
         manager.session = args.contains("disconnected") ? nil : session
 
+        // --volume-toast: shows the loud-volume pop-up.
+        if let j = args.firstIndex(of: "--volume-toast"), args.count > j + 1 {
+            VolumeToast.show(percent: 75, limit: VolumeGuard.limit)
+            VolumeToast.snapshot(to: args[j + 1], after: 1.2)
+        }
         // --toast-frames <dir>: the connect toast's animation as PNG frames.
         if let j = args.firstIndex(of: "--toast-frames"), args.count > j + 1 {
             ConnectToast.captureFrames(session, to: args[j + 1])

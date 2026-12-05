@@ -59,6 +59,7 @@ final class DeviceManager: NSObject {
             }
             autoSwitcher = AutoSwitcher(manager: self)
             MicRouter.shared.start()
+            VolumeGuard.shared.start()
         }
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.checkLowBattery()

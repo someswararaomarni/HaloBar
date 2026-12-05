@@ -242,6 +242,8 @@ struct DeviceTab: View {
     @AppStorage private var surfaceRaw: String
     @AppStorage("dailySummary") private var dailySummary = true
     @AppStorage("connectToast") private var connectToast = true
+    @AppStorage("volumeWarning") private var volumeWarning = true
+    @AppStorage("volumeWarningLimit") private var volumeWarningLimit = VolumeGuard.defaultLimit
     @AppStorage("noiseScene") private var noiseScene = true
     @AppStorage("sceneStyle") private var sceneStyle = SceneStyle.everyday.rawValue
     @AppStorage private var finishRaw: String
@@ -434,6 +436,16 @@ struct DeviceTab: View {
                               isOn: noiseScene) { noiseScene = $0 }
                     SwitchRow(title: "Connect Pop-up", caption: "A pop-up at the top of the screen when your buds connect",
                               isOn: connectToast) { connectToast = $0 }
+                    SwitchRow(title: "Loud Volume Warning", caption: "A pop-up when the buds' volume goes above \(volumeWarningLimit)%",
+                              isOn: volumeWarning) { volumeWarning = $0 }
+                    if volumeWarning {
+                        Picker("Warn above", selection: $volumeWarningLimit) {
+                            ForEach([50, 60, 70, 80], id: \.self) { Text("\($0)%").tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .controlSize(.small)
+                        .font(.system(size: 12))
+                    }
                     SwitchRow(title: "Connect Animation", caption: "Buds fly out of the case when they connect",
                               isOn: connectAnimation) { connectAnimation = $0 }
                     DisclosureGroup(isExpanded: $showLog) {
