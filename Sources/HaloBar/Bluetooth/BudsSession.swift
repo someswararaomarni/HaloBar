@@ -26,6 +26,7 @@ final class BudsSession: NSObject, BudsTransport, IOBluetoothRFCOMMChannelDelega
             // Not for buds that were already connected when HaloBar started.
             if Date().timeIntervalSince(Self.launched) > 8, !CommandLine.arguments.contains("--preview") {
                 LogFile.append("Connect pop-up: buds connected")
+                SoundThemes.play(.connect)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                     if let self, self.status == .connected { ConnectToast.show(self) }
                 }

@@ -180,6 +180,7 @@ final class DeviceManager: NSObject {
     @objc private func deviceDisconnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         note.unregister()
         if let address = device.addressString { disconnectNotes[address] = nil }
+        if Self.driver(for: device) != nil { SoundThemes.play(.disconnect) }
         if session?.address == device.addressString {
             session?.close()
             session = nil
@@ -199,6 +200,7 @@ final class DeviceManager: NSObject {
         let anyCharging = session.driver.state.chargingLeft || session.driver.state.chargingRight
         if level <= 15, !lowBatteryAlerted, !anyCharging {
             lowBatteryAlerted = true
+            SoundThemes.play(.low)
             let content = UNMutableNotificationContent()
             content.title = "\(session.driver.modelName) battery low"
             content.body = "An earbud is at \(level)%. Time to put them back in the case."
@@ -217,6 +219,7 @@ final class DeviceManager: NSObject {
         let levels = [s.batteryLeft, s.batteryRight].compactMap { $0 }
         if charging, !levels.isEmpty, levels.allSatisfy({ $0 >= 100 }), wasCharging, !chargedAlerted {
             chargedAlerted = true
+            SoundThemes.play(.charged)
             notify("charged", "\(session.driver.modelName) fully charged", "Both earbuds are at 100%.")
         }
         if !charging { chargedAlerted = false }

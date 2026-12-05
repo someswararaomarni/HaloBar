@@ -243,6 +243,8 @@ struct DeviceTab: View {
     @AppStorage("dailySummary") private var dailySummary = true
     @AppStorage("connectToast") private var connectToast = true
     @AppStorage("pairToast") private var pairToast = true
+    @AppStorage("soundTheme") private var soundTheme = SoundTheme.soft.rawValue
+    @AppStorage("soundVolume") private var soundVolume = 0.6
     @AppStorage("volumeWarning") private var volumeWarning = true
     @AppStorage("volumeWarningLimit") private var volumeWarningLimit = VolumeGuard.defaultLimit
     @AppStorage("noiseScene") private var noiseScene = true
@@ -435,6 +437,37 @@ struct DeviceTab: View {
                               isOn: dailySummary) { dailySummary = $0 }
                     SwitchRow(title: "Listening Scene", caption: "An animated scene above your buds: listening, and charging",
                               isOn: noiseScene) { noiseScene = $0 }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Sounds").font(.system(size: 13))
+                                Text(SoundTheme(rawValue: soundTheme)?.caption ?? "")
+                                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Picker("Sounds", selection: $soundTheme) {
+                                ForEach(SoundTheme.allCases) { Text($0.title).tag($0.rawValue) }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                            .onChange(of: soundTheme) { _, new in SoundThemes.play(.connect, theme: SoundTheme(rawValue: new)) }
+                        }
+                        if soundTheme != SoundTheme.off.rawValue {
+                            HStack(spacing: 6) {
+                                ForEach(SoundEvent.allCases) { e in
+                                    Button { SoundThemes.play(e) } label: {
+                                        Label(e.title, systemImage: "play.fill").font(.system(size: 10))
+                                    }
+                                    .controlSize(.small)
+                                }
+                            }
+                            HStack(spacing: 6) {
+                                Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(.secondary)
+                                Slider(value: $soundVolume, in: 0.1...1).controlSize(.small)
+                                Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     SwitchRow(title: "Connect Pop-up", caption: "A pop-up at the top of the screen when your buds connect",
                               isOn: connectToast) { connectToast = $0 }
                     SwitchRow(title: "Loud Volume Warning", caption: "A pop-up when the buds' volume goes above \(volumeWarningLimit)%",

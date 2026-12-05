@@ -94,6 +94,10 @@ enum PreviewWindow {
         manager.panelVisible = true
         manager.session = args.contains("disconnected") ? nil : session
 
+        // --export-sounds <dir>: every theme's sounds as WAV files.
+        if let j = args.firstIndex(of: "--export-sounds"), args.count > j + 1 {
+            SoundThemes.export(to: args[j + 1]); NSApp.terminate(nil)
+        }
         // --pair-toast <phase> <path>: the pairing pop-up.
         if let j = args.firstIndex(of: "--pair-toast"), args.count > j + 2 {
             let phases: [String: PairAssistant.Phase] = ["looking": .looking, "ready": .ready, "pairing": .pairing,
