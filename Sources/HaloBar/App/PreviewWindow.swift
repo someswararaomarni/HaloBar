@@ -104,6 +104,14 @@ enum PreviewWindow {
                                                          "paired": .paired, "failed": .failed, "notFound": .notFound]
             PairToast.snapshot(phase: phases[args[j + 1]] ?? .ready, to: args[j + 2])
         }
+        // --hud-phone <path>: the Send to Phone message.
+        if let j = args.firstIndex(of: "--hud-phone"), args.count > j + 1 {
+            HUD.show(symbol: "iphone.and.arrow.forward", text: "Disconnected", detail: "Tap SomeswaraRao's Buds4 Pro on your phone to connect.")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                if let v = HUD.view { snapshot(v, to: args[j + 1]) }
+                NSApp.terminate(nil)
+            }
+        }
         // --volume-toast: shows the loud-volume pop-up.
         if let j = args.firstIndex(of: "--volume-toast"), args.count > j + 1 {
             VolumeToast.show(percent: 75, limit: VolumeGuard.limit)

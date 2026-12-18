@@ -139,6 +139,9 @@ import Testing
             ("Galaxy Buds2", .buds2), ("Galaxy Buds2 Pro", .buds2Pro), ("Galaxy Buds FE", .budsFE),
             ("Galaxy Buds3", .buds3), ("Galaxy Buds3 Pro", .buds3Pro), ("Galaxy Buds4", .buds4),
             ("Galaxy Buds4 Pro (4A2F)", .buds4Pro),
+            ("SomeswaraRao's Buds4 Pro", .buds4Pro),
+            ("Alex's Buds3 Pro", .buds3Pro),
+            ("Alex's Buds FE", .budsFE),
             // Older generations use a different (legacy) protocol and are not supported yet.
             ("Galaxy Buds", nil), ("Galaxy Buds+", nil), ("Galaxy Buds Live", nil), ("Galaxy Buds Pro", nil),
         ]
@@ -557,4 +560,33 @@ final class CaptureTransport: BudsTransport {
     #expect(ToyBattle.mode(for: .listening, noise: nil) == .off)
     #expect(ToyBattle.mode(for: .budsInCase, noise: .anc) == .charging)
     #expect(ToyBattle.mode(for: .oneCharging(left: true), noise: .anc) == .charging)
+}
+
+@Test func audioDeviceMatchesBudsAddress() {
+    #expect(BluetoothLink.matches(uid: "FC-6E-83-4B-21-57:output", address: "fc-6e-83-4b-21-57"))
+    #expect(BluetoothLink.matches(uid: "FC-6E-83-4B-21-57:input", address: "fc:6e:83:4b:21:57"))
+    #expect(!BluetoothLink.matches(uid: "40-72-18-1F-02-D5:output", address: "fc-6e-83-4b-21-57"))
+    #expect(!BluetoothLink.matches(uid: "BuiltInSpeakerDevice", address: "fc-6e-83-4b-21-57"))
+    #expect(!BluetoothLink.matches(uid: "", address: ""))
+}
+
+@Test func autoSwitchLeavesBudsSentToPhone() {
+    // #expect can't call a mutating method directly.
+    func blocks(_ hold: inout PhoneHold, _ id: String, _ connected: Bool) -> Bool { hold.blocks(id, isConnected: connected) }
+    var h = PhoneHold()
+    do { let b = blocks(&h, "a", false); #expect(!b) }
+    h.hold("a")
+    do { let b = blocks(&h, "a", true); #expect(b) }     // still letting go
+    do { let b = blocks(&h, "a", false); #expect(b) }
+    do { let b = blocks(&h, "a", false); #expect(b) }    // quiet periods and new sounds don't end it
+    do { let b = blocks(&h, "b", false); #expect(!b) }   // other buds aren't affected
+    do { let b = blocks(&h, "a", true); #expect(!b) }    // back on this Mac
+    do { let b = blocks(&h, "a", false); #expect(!b) }
+    h.hold("a"); h.release("b")
+    do { let b = blocks(&h, "a", false); #expect(b) }
+    h.release("a")                                // the user pressed Connect
+    do { let b = blocks(&h, "a", false); #expect(!b) }
+    var restored = PhoneHold(id: "a")             // survives a relaunch
+    do { let b = blocks(&restored, "a", false); #expect(b) }
+    do { let b = blocks(&restored, "a", true); #expect(!b) }
 }

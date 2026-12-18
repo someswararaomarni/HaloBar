@@ -57,6 +57,10 @@ final class DeviceManager: NSObject {
             for delay in [1.5, 4.0, 10.0] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.ensureSession() }
             }
+            BluetoothLink.onAudioDevicesChanged { [weak self] in
+                // Let macOS finish adding or swapping the audio devices first.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.syncWithAudio() }
+            }
             autoSwitcher = AutoSwitcher(manager: self)
             MicRouter.shared.start()
             VolumeGuard.shared.start()
@@ -67,6 +71,20 @@ final class DeviceManager: NSObject {
             if let s = self?.session, s.status == .connected { self?.checkSmartAlerts(s) }
             if !previewing { self?.ensureSession() }
         }
+    }
+
+    /// Follows buds that came or went without a Bluetooth notification (see `BluetoothLink`).
+    private func syncWithAudio() {
+        if let s = session, !BluetoothLink.isConnected(s.device) {
+            LogFile.append("\(s.driver.modelName) left (audio device gone)")
+            s.close()
+            session = nil
+        }
+        if let id = connectingID, devices.first(where: { $0.id == id }).map({ BluetoothLink.isConnected($0.device) }) == true {
+            connectingID = nil
+        }
+        refresh()
+        ensureSession()
     }
 
     /// Starts a control session if supported buds are connected but none is running.
@@ -96,12 +114,16 @@ final class DeviceManager: NSObject {
 
     func refresh() {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        devices = paired.compactMap { d in
-            guard let driver = Self.driver(for: d), let address = d.addressString else { return nil }
-            return PairedBuds(id: address, name: d.name ?? driver.modelName, family: driver.family,
-                              isConnected: d.isConnected(), device: d)
+        var byAddress: [String: PairedBuds] = [:]
+        for d in paired {
+            guard let driver = Self.driver(for: d), let address = d.addressString else { continue }
+            let entry = PairedBuds(id: address, name: d.name ?? driver.modelName, family: driver.family,
+                                   isConnected: BluetoothLink.isConnected(d), device: d)
+            if let existing = byAddress[address], existing.isConnected && !entry.isConnected { continue }
+            byAddress[address] = entry
         }
-        .sorted { ($0.isConnected ? 0 : 1, $0.name) < ($1.isConnected ? 0 : 1, $1.name) }
+        devices = byAddress.values
+            .sorted { ($0.isConnected ? 0 : 1, $0.name) < ($1.isConnected ? 0 : 1, $1.name) }
     }
 
     // MARK: Sessions
@@ -130,7 +152,8 @@ final class DeviceManager: NSObject {
     }
 
     /// Connects the buds to this Mac (baseband + audio). The session starts from the connect notification.
-    func connect(_ buds: PairedBuds) {
+    func connect(_ buds: PairedBuds, byUser: Bool = true) {
+        if byUser { autoSwitcher?.userConnected(buds.id) }
         connectingID = buds.id
         if buds.isConnected {
             startSession(buds.device)
@@ -139,6 +162,12 @@ final class DeviceManager: NSObject {
         }
         let result = buds.device.openConnection(self)
         if result != kIOReturnSuccess { connectingID = nil }
+    }
+
+    /// Lets the buds go for the phone, and keeps Auto Switch off them until they're connected here again.
+    func sendToPhone(_ buds: PairedBuds) {
+        disconnect(buds)
+        autoSwitcher?.sentToPhone(buds.id)
     }
 
     func disconnect(_ buds: PairedBuds, byUser: Bool = true) {
@@ -163,7 +192,7 @@ final class DeviceManager: NSObject {
         refresh()
         // Give macOS a moment to bring up the audio profiles before opening the control channel.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self, device.isConnected() else { return }
+            guard let self, BluetoothLink.isConnected(device) else { return }
             self.connectingID = nil
             if self.session == nil || self.session?.status != .connected || self.session?.address == device.addressString {
                 self.startSession(device)

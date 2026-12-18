@@ -57,6 +57,26 @@ enum AudioActivity {
     }
 }
 
+/// Remembers buds sent to the phone, so Auto Switch doesn't pull them back.
+/// Ends when the user connects them here, or when they turn up connected here again after having left.
+struct PhoneHold: Equatable {
+    private(set) var id: String?
+    private var left = false
+
+    /// `left` is true when restoring after a relaunch: the buds went away before that.
+    init(id: String? = nil) { self.id = id; left = id != nil }
+
+    mutating func hold(_ buds: String) { id = buds; left = false }
+    mutating func release(_ buds: String) { if id == buds { id = nil } }
+
+    /// Whether Auto Switch must leave these buds alone right now.
+    mutating func blocks(_ buds: String, isConnected: Bool) -> Bool {
+        guard id == buds else { return false }
+        if !isConnected { left = true } else if left { id = nil; return false }
+        return true
+    }
+}
+
 /// "Auto switch to Mac": when an app starts playing sound on this Mac, connect the buds here;
 /// after the Mac has been quiet for a while, let them go so the phone can take them back.
 ///
@@ -84,6 +104,9 @@ final class AutoSwitcher {
     private(set) var connectedByUs: String?
     /// The user disconnected while audio was playing; don't grab the buds back until the Mac goes quiet.
     private var suppressed = false
+    private var phoneHold = PhoneHold(id: UserDefaults.standard.string(forKey: "sentToPhone")) {
+        didSet { if phoneHold.id != oldValue.id { UserDefaults.standard.set(phoneHold.id, forKey: "sentToPhone") } }
+    }
 
     static var enabled: Bool { UserDefaults.standard.bool(forKey: "autoSwitch") }
     static var release: Release {
@@ -100,6 +123,14 @@ final class AutoSwitcher {
         connectedByUs = nil
     }
 
+    func sentToPhone(_ id: String) {
+        phoneHold.hold(id)
+        connectedByUs = nil
+    }
+
+    /// The user asked for these buds on this Mac again.
+    func userConnected(_ id: String) { phoneHold.release(id) }
+
     private func tick() {
         guard Self.enabled, AudioActivity.supported, let manager else { return }
         let apps = AudioActivity.playingApps()
@@ -107,14 +138,15 @@ final class AutoSwitcher {
         defer { wasPlaying = playing }
 
         guard let target = manager.autoSwitchTarget else { return }
+        let held = phoneHold.blocks(target.id, isConnected: target.isConnected)
 
         if playing {
             quietSince = nil
             if !wasPlaying { LogFile.append("Auto switch: audio started (\(apps.joined(separator: ", ")))") }
-            if !target.isConnected, !suppressed, manager.connectingID == nil {
+            if !target.isConnected, !suppressed, !held, manager.connectingID == nil {
                 LogFile.append("Auto switch: connecting \(target.name) to this Mac")
                 connectedByUs = target.id
-                manager.connect(target)
+                manager.connect(target, byUser: false)
             }
         } else {
             suppressed = false

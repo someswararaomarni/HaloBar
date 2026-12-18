@@ -33,7 +33,7 @@ final class SignalTracker: ObservableObject {
     private func sample() {
         // The panel's views stay alive while it is hidden; don't poll then.
         guard DeviceManager.shared.panelVisible || CommandLine.arguments.contains("--radar-test") else { return }
-        guard let device = DeviceManager.shared.session?.device, device.isConnected(), !reading else { return }
+        guard let device = DeviceManager.shared.session?.device, BluetoothLink.isConnected(device), !reading else { return }
         // IOBluetoothDevice.rawRSSI() is a cached value that rarely changes; the Bluetooth system report
         // carries a fresh reading for each connected device, so ask it (takes well under 0.1 s).
         reading = true

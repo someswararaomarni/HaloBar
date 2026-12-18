@@ -298,7 +298,7 @@ struct DeviceTab: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Send to Phone").font(.system(size: 13))
-                            Text("Disconnect from this Mac so your phone takes the buds back").font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text("Disconnect from this Mac, then tap the buds on your phone").font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
                         Button { Commands.sendToPhone() } label: { Image(systemName: "iphone.and.arrow.forward") }

@@ -65,12 +65,13 @@ enum Commands {
     }
 
     /// Hands the buds back to the phone right away (for buds without Auto Switch, like Galaxy Buds with a Mac).
-    /// Disconnecting from the Mac lets the phone, the other paired device, take over; Auto Switch won't pull them back.
+    /// The Mac can only let go: the phone has to connect by itself or be told to, so the message says so.
+    /// Auto Switch leaves the buds alone until they're connected to this Mac again (see `PhoneHold`).
     static func sendToPhone() {
         guard let buds = manager.devices.first(where: \.isConnected) else { return }
-        HUD.show(symbol: "iphone.and.arrow.forward", text: "Sent to phone")
+        HUD.show(symbol: "iphone.and.arrow.forward", text: "Disconnected", detail: "Tap \(buds.name) on your phone to connect.")
         LogFile.append("Send to phone: \(buds.name)")
-        manager.disconnect(buds)
+        manager.sendToPhone(buds)
     }
 
     static func toggleConnection() {
@@ -83,7 +84,12 @@ enum HUD {
     private static var window: NSPanel?
     private static var hideWork: DispatchWorkItem?
 
-    static func show(symbol: String, text: String) {
+    /// Diagnostics: the pop-up's view, to save as an image.
+    static var view: NSView? { window?.contentView }
+
+    /// `detail` is an instruction under the title; the pop-up is then wider and stays longer.
+    static func show(symbol: String, text: String, detail: String? = nil) {
+        let width: CGFloat = detail == nil ? 200 : 300, lift: CGFloat = detail == nil ? 0 : 34
         let panel = window ?? {
             let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 160), styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
@@ -95,7 +101,8 @@ enum HUD {
             window = p
             return p
         }()
-        let effect = NSVisualEffectView(frame: panel.contentLayoutRect)
+        panel.setContentSize(NSSize(width: width, height: 160 + lift))
+        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: width, height: 160 + lift))
         effect.material = .hudWindow
         effect.state = .active
         effect.wantsLayer = true
@@ -103,16 +110,25 @@ enum HUD {
         let image = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
         image.symbolConfiguration = .init(pointSize: 54, weight: .regular)
         image.contentTintColor = .labelColor
-        image.frame = NSRect(x: 0, y: 50, width: 200, height: 80)
+        image.frame = NSRect(x: 0, y: 50 + lift, width: width, height: 80)
         let label = NSTextField(labelWithString: text)
         label.font = .systemFont(ofSize: 14, weight: .semibold)
         label.alignment = .center
-        label.frame = NSRect(x: 0, y: 18, width: 200, height: 22)
+        label.frame = NSRect(x: 0, y: 18 + lift, width: width, height: 22)
         effect.addSubview(image)
         effect.addSubview(label)
+        if let detail {
+            let note = NSTextField(wrappingLabelWithString: detail)
+            note.font = .systemFont(ofSize: 12)
+            note.textColor = .secondaryLabelColor
+            note.alignment = .center
+            note.isSelectable = false
+            note.frame = NSRect(x: 16, y: 14, width: width - 32, height: 34)
+            effect.addSubview(note)
+        }
         panel.contentView = effect
         if let screen = NSScreen.main?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: screen.midX - 100, y: screen.minY + screen.height * 0.18))
+            panel.setFrameOrigin(NSPoint(x: screen.midX - width / 2, y: screen.minY + screen.height * 0.18))
         }
         panel.alphaValue = 1
         panel.orderFrontRegardless()
@@ -121,6 +137,6 @@ enum HUD {
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; panel.animator().alphaValue = 0 }) { panel.orderOut(nil) }
         }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (detail == nil ? 1.2 : 4), execute: work)
     }
 }

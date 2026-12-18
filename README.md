@@ -53,7 +53,7 @@ brew install --cask someswararaomarni/tap/halobar
 - **Shortcuts app and Focus:** `halobar://` commands (`noise/anc`, `noise/ambient`, `noise/off`, `noise/cycle`, `connect`, `disconnect`, `game/on`, `find/on`, `open`) for the Shortcuts **Open URL** action; switch noise mode with a Focus through a Personal Automation
 - **Battery history and health:** 24-hour and 7-day chart per bud, estimated playtime per charge, and a warning when one bud drains much faster than the other
 - **Desktop and Notification Center widgets:** battery rings for left, right and the case (or one headset ring), noise mode and a 24-hour battery line
-- **Send to Phone** (⌃⌥⌘P): hand the buds back to your phone in one click, handy where Auto Switch can't work (Galaxy Buds with a Mac)
+- **Send to Phone** (⌃⌥⌘P): disconnect the buds from the Mac in one click, then tap them on your phone; Auto Switch leaves them alone until you connect them to the Mac again. Handy where Auto Switch can't work (Galaxy Buds with a Mac)
 - **Quick connect:** switch between all your paired buds from the right-click menu
 - **Troubleshooter:** checks Bluetooth, pairing, connection and the control channel step by step, and offers the fix
 - **Daily summary:** an evening note with your listening time and how much was with Noise Cancelling

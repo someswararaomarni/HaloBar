@@ -15,9 +15,22 @@ final class SamsungDriver: BudsDriver {
         case buds4 = "Galaxy Buds4"
         case buds4Pro = "Galaxy Buds4 Pro"
 
+        private static let otherBrands = [
+            "oneplus", "realme", "oppo", "redmi", "xiaomi", "pixel",
+            "noise", "nothing", "cmf", "huawei", "honor", "sony",
+            "jbl", "soundcore", "anker", "airpods", "beats",
+        ]
+
         static func detect(_ name: String) -> Model? {
-            let n = name.lowercased().replacingOccurrences(of: " ", with: "")
-            guard n.contains("galaxybuds") else { return nil }
+            let lower = name.lowercased()
+            let n = lower.replacingOccurrences(of: " ", with: "")
+            // Samsung phones often drop "Galaxy " in personalized names (e.g. "Alex's Buds4 Pro").
+            let hasSamsungToken = n.contains("galaxybuds")
+                || (!otherBrands.contains(where: lower.contains)
+                    && (lower.contains("buds4") || lower.contains("buds3")
+                        || lower.contains("buds2") || lower.contains("budsfe")
+                        || lower.contains("buds fe")))
+            guard hasSamsungToken else { return nil }
             if n.contains("buds4pro") { return .buds4Pro }
             if n.contains("buds4") { return .buds4 }
             if n.contains("buds3pro") { return .buds3Pro }
@@ -67,6 +80,7 @@ final class SamsungDriver: BudsDriver {
 
     var family: BudsFamily { .samsung }
     var modelName: String { model.rawValue }
+    var preferredServiceNames: [String] { ["GEARMANAGER", "SAMSUNGDEVICE"] }
     var serviceUUIDs: [[UInt8]] {
         [UUIDBytes.from("2e73a4ad-332d-41fc-90e2-16bef06523f2"), UUIDBytes.serialPort]
     }
