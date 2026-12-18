@@ -101,6 +101,12 @@ enum Tour {
             Page(symbol: "ear.trianglebadge.exclamationmark", colors: [.orange, .red], title: "Loud volume warning",
                  text: "Turn the buds up past 60% and a pop-up reminds you to protect your hearing, with a one-click Lower button. Set the limit in Device → HaloBar."),
         ]),
+        ("1.8.1", [
+            Page(symbol: "earbuds", colors: [.purple, .blue], title: "Galaxy Buds, whatever their name",
+                 text: "Buds named like \"Alex's Buds4 Pro\" are now recognised, and HaloBar connects even when macOS wrongly reports them as disconnected."),
+            Page(symbol: "iphone.and.arrow.forward", colors: [.orange, .pink], title: "Send to Phone stays sent",
+                 text: "Send to Phone, then tap the buds on your phone. Auto Switch leaves them there until you connect them to this Mac again."),
+        ]),
     ]
 
     static func whatsNew(since old: String, upTo current: String) -> [Page] {

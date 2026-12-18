@@ -1,7 +1,7 @@
 # HaloBar: handoff
 
 This is for an AI coding agent (or a person) taking this repo over cold. Read it first, then README.md.
-It was written at `f9246b5` on `main` (on top of tag `v1.8.0` / `e3be829`); Section 7 covers the later, unreleased changes. Where something couldn't be confirmed from the code alone, it says so.
+It was written at `f9246b5` on `main` (on top of tag `v1.8.0` / `e3be829`); Section 7 covers what changed since. Where something couldn't be confirmed from the code alone, it says so.
 
 > Naming: the app is **HaloBar**. It was called **BudsBar** until 2 Dec 2026 (commit `0d12681`). The GitHub repo is `someswararaomarni/HaloBar` (the code's `Updater.repo`); GitHub URLs are case-insensitive, so `.../Halobar` works too.
 
@@ -136,9 +136,9 @@ Implement `BudsDriver` in `Drivers/` (with a `matches(name)` or `Model.detect(na
 
 ## 7. Current state
 
-- **Latest release: 1.8.0** (tag `v1.8.0` = `e3be829`, 5 Dec 2026; `HEAD` is `f9246b5` adding `HANDOFF.md`).
+- **Latest release: 1.8.1** (tag `v1.8.1`, 18 Dec 2026). Before it: 1.8.0 (tag `v1.8.0` = `e3be829`, 5 Dec 2026).
 - History: 75 commits from 2 to 5 Dec 2026. The last releases added sound themes, seasonal scenes, pairing pop-up, loud-volume warning, mic choice, troubleshooter, radar, widgets, battery history, global shortcuts and URL commands.
-- **Committed after 1.8.0, not released (16 to 18 Dec 2026)**, 48 tests passing:
+- **New in 1.8.1 (16 to 18 Dec 2026)**, 48 tests passing:
   - `SamsungDriver.swift`: `Model.detect(_:)` accepts personalized names without "Galaxy" (e.g. `"SomeswaraRao's Buds4 Pro"`); `preferredServiceNames = ["GEARMANAGER", "SAMSUNGDEVICE"]` (RFCOMM 27/28 on the Buds4 Pro).
   - `DeviceManager.refresh()`: one entry per Bluetooth address, preferring the connected one.
   - `BluetoothLink.swift`: on macOS 27.3 `IOBluetoothDevice.isConnected()` stayed false for connected Buds4 Pro, with no connect notification, although RFCOMM opened normally. Buds now also count as connected when CoreAudio has a Bluetooth device with their address. Use `BluetoothLink.isConnected(_:)`, not `isConnected()`, in app code. `DeviceManager.syncWithAudio()` follows audio devices coming and going.
